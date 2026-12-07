@@ -1069,14 +1069,14 @@ function auxTerminal(kind, id, shell = 'mac'){
   return launcherButtons('<button class="copy" data-' + kind + '="' + id + '">2. Copy command</button>', shell);
 }
 function copyBtn(i, j, cmd){
+  const id = i + '.' + j;
+  if(cmd.trim() === '~/lerobot_data') return '<button class="copy" data-copy="' + id + '">Copy path</button>';
+  const step = ROUTES[route].steps[i];
   const need = missingIn(cmd);
-  if(!need.length){
-    const id = i + '.' + j;
-    if(cmd.trim() === '~/lerobot_data') return '<button class="copy" data-copy="' + id + '">Copy path</button>';
-    const step = ROUTES[route].steps[i];
-    return launcherButtons('<button class="copy" data-copy="' + id + '">2. Copy command</button>', targetShell(step.term || step.mach || ''));
-  }
-  return '<button class="copy need" data-need="' + need[0] + '">Fill in first</button>';
+  const command = need.length
+    ? '<button class="copy need" data-need="' + need[0] + '">2. Fill in first</button>'
+    : '<button class="copy" data-copy="' + id + '">2. Copy command</button>';
+  return launcherButtons(command, targetShell(step.term || step.mach || ''));
 }
 const NEED_FROM = {SETUP:'ARMS', DS:'ARMS', WORKSHOP:'ARMS', LEADER:'ARMS', FOLLOWER:'ARMS', EPOK:'EPS_S', RSOK:'EPS_S', ADDM:'DROP', ADDA:'DROP', ADDB:'DROP', ADD2:'DROP2',
   STEPS:'HOURS', RUNTAG:'HOURS', KEPT2:'DROP2', TORCHCU:'GPU'};
