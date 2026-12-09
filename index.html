@@ -574,6 +574,16 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 .launcher-buttons{display:flex;flex-wrap:wrap;gap:7px;}
 .launcher-pair small{display:block;margin-top:5px;font-size:11px;}
 .cmd.bare .launcher-pair .copy{position:static;}
+/* Primary choice after a policy run */
+.run-outcome{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:22px 0 28px}
+.run-outcome button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:142px;padding:20px 24px;border:2px solid #a56a28;border-radius:14px;background:#ffe9bd;color:#302006;text-align:left;font:inherit;cursor:pointer}
+.run-outcome button[data-run-outcome="attempted"]{border-color:#4b8f64;background:#dcf5e3;color:#102c1c}
+.run-outcome strong{font-size:clamp(19px,2.3vw,26px);line-height:1.15}
+.run-outcome span{font-size:15px;line-height:1.4}
+.run-outcome .run-next{margin-top:auto;font-weight:750}
+.run-outcome button:hover{filter:brightness(1.07);box-shadow:0 0 0 2px currentColor inset}
+.run-outcome button:focus-visible,.run-outcome button[aria-pressed="true"]{outline:3px solid var(--text);outline-offset:3px}
+@media(max-width:700px){.run-outcome{grid-template-columns:1fr}.run-outcome button{min-height:0;padding:16px}}
 </style>
 </head>
 <body>
@@ -2269,15 +2279,15 @@ function stepHtml(s, i){
   const stalled = recoveryRun();
   const review = s.key === 'A27';
   const outcome = V['RUN_OUTCOME_' + route];
+  const choosingOutcome = review && outcome !== 'attempted';
   const runChoices = review
-    ? '<div class="step-filter" aria-label="Policy run outcome">'
-      + '<button data-run-outcome="stalled" aria-pressed="' + stalled + '">No meaningful motion</button>'
-      + '<button data-run-outcome="attempted" aria-pressed="' + (outcome === 'attempted') + '">Attempted the task</button></div>'
+    ? '<div class="run-outcome" role="group" aria-label="What did the arm do?">'
+      + '<button type="button" data-run-outcome="stalled" aria-pressed="' + stalled + '"><strong>No meaningful motion</strong><span>The arm stood still or only twitched.</span><span class="run-next">Diagnose the run →</span></button>'
+      + '<button type="button" data-run-outcome="attempted" aria-pressed="' + (outcome === 'attempted') + '"><strong>Attempted the task</strong><span>The arm tried the task, even if it failed.</span><span class="run-next">Score each mark →</span></button></div>'
     : '';
-  if(review && outcome !== 'attempted'){
-    s = {...s, cmds: [], pick: null, tally: null, after: '',
-      what: 'Choose No meaningful motion if the arm stood still or only twitched. Choose Attempted the task if it made a recognisable attempt, even if it failed.',
-      look: stalled ? 'Benchmarks can wait. Continue to [[A40]].' : ''};
+  if(choosingOutcome){
+    s = {...s, cmds: [], pick: null, tally: null, after: '', moves: false,
+      takeover: false, stuck: [], what: '', look: ''};
   }
   if(s.key === 'A30' && stalled){
     s = {...s, title: 'Record additional demonstrations',
@@ -2349,20 +2359,22 @@ function stepHtml(s, i){
     + '<h1>' + (STEPNUM[s.key] ? '<span class="h1num">' + esc(STEPNUM[s.key]) + '</span>' : '') + esc(fill(s.title)) + '</h1>'
     + (s.intro ? '<p class="intro">' + esc(fill(s.intro)) + '</p>' : '')
     + (s.warn ? '<p class="note warn">' + esc(s.warn) + '</p>' : (s.opt ? '<p class="note opt">' + esc(s.opt) + '</p>' : ''))
+    + (review ? '<p class="takenote">Choose <strong>No meaningful motion</strong> if the arm stood still or only twitched.</p>' : '')
+    + runChoices
     + (s.moves ? '<p class="critical"><b>!</b><span><strong>Arm moves.</strong> Clear the area; keep a hand on the power switch. Never grab a moving arm.</span></p>' : '')
     + (s.slow ? '<p class="takenote">' + lineText(s.slow) + '</p>' : '')
-    + (s.takeover ? '<p class="takenote">No need to memorize these steps. Terminal walks you through each one; they are here so you know what will happen when you run the command.</p>' : '')
-    + '<div class="step-body">' + runChoices
+    + (!review && s.takeover ? '<p class="takenote">No need to memorize these steps. Terminal walks you through each one; they are here so you know what will happen when you run the command.</p>' : '')
+    + '<div class="step-body">'
     + (s.fig ? '<div class="figstep"><div class="fs-text">' : '')
     + (multi ? olines(s.what) : whatBlock(s, 'pre'))
     + (s.key === 'A30' ? '<p class="worst" data-worst="1"></p>' : '')
     + (multi ? '' : widgets + whatBlock(s, 'paste'))
-    + (s.fig ? '' : body)
+    + (s.fig || choosingOutcome ? '' : body)
     + (multi ? olines(s.after) + (s.inlineAfter ? inlineHtml(s) : '') : afterHtml(s))
     + (s.optLast ? optBlk() : '')
     + (s.fig ? '<p class="link-note">' + esc(s.fig.note) + '</p>' + body + '</div>' + figHtml(s.fig) + '</div>' : '')
     + (s.tally ? tallyHtml(s) : '')
-    + archAtStep(s.key)
+    + (choosingOutcome ? '' : archAtStep(s.key))
     + stuck
     + '</div>' + footerHtml(s.key, !!stuck) + '</section>';
 }
