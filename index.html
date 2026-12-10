@@ -2367,6 +2367,7 @@ function recordFolderHtml(){
   return '<br>To show the folder, enter the Arm name in the recording settings and set episode counts for the selected marks.';
 }
 function stepHtml(s, i){
+  const outcome = V['RUN_OUTCOME_' + route];
   const stalled = recoveryRun();
   const review = s.key === 'A27';
   const again = recordingAgain();
