@@ -2366,6 +2366,19 @@ function recordFolderHtml(){
   if(dataset) return '<br><strong>Recording folder</strong> <code>~/lerobot_data/so101_' + esc(dataset) + '</code>';
   return '<br>To show the folder, enter the Arm name in the recording settings and set episode counts for the selected marks.';
 }
+function bench5WhiteboardPanel(stepKey, follower, workshop){
+  if(stepKey !== 'A26' || follower !== 'bench_5_follower' || workshop !== '2026-12-04_bench_5') return '';
+  const controls = (file, label, help) =>
+    '<div class="cmd bare"><button type="button" class="copy copyinline" data-copychip="bash &quot;$HOME/Downloads/' + file + '&quot;">Copy</button>'
+    + '<pre>' + label + '</pre></div><p>' + help + '</p>';
+  return '<details class="optblk" id="bench5-whiteboard" open><summary><b>Bench 5 · Whiteboard policy test</b><span class="optword">experimental</span></summary><div class="optbody">'
+    + '<p>This is only for the Bench 5 whiteboard checkpoint and camera setup. Run these commands in Terminal in order. Copy does not start the arm.</p>'
+    + controls('Follow-Me-Camera-Align-Bench5.sh', '1. Compare the live camera with the training view', 'Press O to overlay the reference and live feed. Adjust the camera only if needed. Press Q to close.')
+    + controls('Follow-Me-Start-Compare-Bench5.sh', '2. Check the start without moving the arm', 'If the live prediction stays nearly still while the recorded start predicts a lift, stop here and check the framing. Do not run the policy.')
+    + controls('Follow-Me-Observed-Finish-Bench5.sh', '3. Run the whiteboard policy', 'Stop Teleop and keep the power switch within reach. Type RUN only when ready. Stop on unexpected motion or an overload. The policy puts the eraser down and returns on its own; the script stops when it detects that return. No scripted return. If no return is detected, 45 seconds is the safety backstop.')
+    + '<p>Uses the local Bench 5 scripts already installed on this Mac. One supervised full cycle was observed on this setup. This profile keeps camera and ACT warm-up, 2× interpolation, and the gripper limit.</p></div></details>';
+}
+
 function stepHtml(s, i){
   const outcome = V['RUN_OUTCOME_' + route];
   const stalled = recoveryRun();
@@ -2512,6 +2525,7 @@ function stepHtml(s, i){
     + (review ? '<p class="takenote">Choose <strong>No meaningful motion</strong> if the arm stood still or only twitched.</p>' : '')
     + runChoices + recordAgain + trainingDataCards
     + (s.moves ? '<p class="critical"><b>!</b><span><strong>Arm moves.</strong> Clear the area; keep a hand on the power switch. Never grab a moving arm.</span></p>' : '')
+    + bench5WhiteboardPanel(s.key, valueOf('FOLLOWER'), valueOf('WORKSHOP'))
     + (s.slow ? '<p class="takenote">' + lineText(s.slow) + '</p>' : '')
     + (!review && s.takeover ? '<p class="takenote">No need to memorize these steps. Terminal walks you through each one; they are here so you know what will happen when you run the command.</p>' : '')
     + '<div class="step-body">'
