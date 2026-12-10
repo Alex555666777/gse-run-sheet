@@ -2404,11 +2404,15 @@ function recordFolderHtml(){
   return '<br>To show the folder, enter the Arm name in the recording settings and set episode counts for the selected marks.';
 }
 function configuredPolicyStep(s){
-  if(!s || s.key !== 'A26' || route !== 'mac_mini'
-     || valueOf('FOLLOWER') !== 'bench_5_follower' || valueOf('WORKSHOP') !== '2026-12-04_bench_5'
-     || valueOf('TASK') !== TASK_PRESETS.whiteboard.value) return s;
-  const chosen = valueOf('MINI_POLICY_NAME');
-  if(chosen && chosen !== 'act_bench_5_again_merged_48k_33b21397') return s;
+  if(!s || s.key !== 'A26' || route !== 'mac_mini') return s;
+  const name = valueOf('MINI_POLICY_NAME');
+  const approved = 'act_bench_5_again_merged_48k_33b21397';
+  const bench = valueOf('FOLLOWER') === 'bench_5_follower';
+  if(name === approved && !bench)
+    return {...s, cmds: ['printf "%s\\n" "STOP: this whiteboard checkpoint needs the original Bench 5 follower setup."'], after: '', looks: ['Check the follower in Bench details. No motion is started by this command.']};
+  const hasBenchDefaults = bench && valueOf('WORKSHOP') === '2026-12-04_bench_5'
+    && valueOf('TASK') === TASK_PRESETS.whiteboard.value;
+  if(!(name === approved && bench) && !(!name && hasBenchDefaults)) return s;
   return {...s, cmds: ['bash "$HOME/Downloads/Follow-Me-Observed-Finish-Bench5.sh"'],
     after: '',
     looks: ['Watch the arm and eraser. This run stops when the policy puts the eraser down and returns; there is no scripted return. Continue to Review the policy run and choose what the arm actually did.']};
