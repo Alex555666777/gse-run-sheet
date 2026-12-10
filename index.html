@@ -615,6 +615,7 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 </nav>
 
 <div id="main">
+  <p id="startupNotice">If the steps do not appear, download this HTML file and open it directly in Chrome or Safari.</p>
   <div id="where" hidden></div>
   <div class="wrap">
     <section class="page home" data-page="home" hidden>
@@ -989,10 +990,14 @@ function applyXfer(){
   });
 }
 applyXfer();
-let route = V.BENCH5_PREFILLED ? (localStorage.getItem('so101.sheet.route') || 'mac_mini') : 'mac_mini';
+function savedSetting(key, fallback){
+  try { return localStorage.getItem(key) || fallback; }
+  catch { return fallback; }
+}
+let route = V.BENCH5_PREFILLED ? (savedSetting('so101.sheet.route', 'mac_mini')) : 'mac_mini';
 if(!ROUTES[route]) route = 'mini';
-let theme = localStorage.getItem('so101.sheet.theme') || 'dark';
-let PAGE = localStorage.getItem('so101.sheet.page') || 'home';
+let theme = savedSetting('so101.sheet.theme', 'dark');
+let PAGE = savedSetting('so101.sheet.page', 'home');
 try{ localStorage.removeItem('so101.sheet.filter'); localStorage.removeItem('so101.sheet.fold'); }catch(e){}
 if('scrollRestoration' in history) history.scrollRestoration = 'manual';
 document.documentElement.setAttribute('data-theme', theme);
@@ -2941,6 +2946,7 @@ const savedHistoryStep = history.state?.followMeStep;
 if(!V.BENCH5_PREFILLED){ PAGE = 'A11'; V.BENCH5_PREFILLED = '1'; save(); }
 else if(savedHistoryStep) PAGE = timingLockedStep(savedHistoryStep.page) ? 'C1' : savedHistoryStep.page;
 render();
+document.getElementById('startupNotice').hidden = true;
 storeStepHistory(true);
 window.scrollTo({top:0, behavior:'instant'});
 </script>
