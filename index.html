@@ -875,7 +875,7 @@ function destination(mark){
 const FIELDS = [
   {k:'WSDATE',   label:'workshop date',  val:'', ex:'2026-09-10',
                  use:'names the folder your files are saved in, inside the archive folder', page:'bench'},
-  {k:'TASK',     label:'task sentence',  val:'Move the small box from mark A to mark B and back from B to A.', ex:'Move the ball into the cup.',
+  {k:'TASK',     label:'task sentence',  val:'Move the object from its starting position to the designated drop-off spot.', ex:'Move the ball into the cup.',
                  use:'', page:'bench', preset:true},
   {k:'HOST',     label:'mini name',      val:'gseRoboticsMacMini', ex:'WorkshopMacMini', use:'', page:'bench', preset:true},
   {k:'USER',     label:'mini user',      val:'gserobotics', ex:'workshop', use:'', page:'bench', preset:true},
@@ -1429,13 +1429,35 @@ function zeroRows(){
   return FIELDS.filter(f => f.page === 'bench'
     && (usesMini() || ['HOST', 'USER', 'PASS'].indexOf(f.k) < 0));
 }
+const TASK_PRESETS = Object.freeze({
+  transfer: {label: 'Move an object', value: 'Move the object from its starting position to the designated drop-off spot.'},
+  whiteboard: {label: 'Wipe the whiteboard', value: 'Wipe the whiteboard with a dry-erase eraser in a figure-eight pattern.'}
+});
+function taskPresetHtml(){
+  return '<div class="chiprow" role="group" aria-label="Task examples">' +
+    Object.entries(TASK_PRESETS).map(([id, task]) => '<button type="button" class="chip" data-task-preset="' + id
+      + '" aria-pressed="' + (V.TASK === task.value) + '">' + esc(task.label) + '</button>').join('') + '</div>';
+}
+function paintTaskPresets(){
+  document.querySelectorAll('[data-task-preset]').forEach(el => {
+    el.setAttribute('aria-pressed', String(V.TASK === TASK_PRESETS[el.dataset.taskPreset]?.value));
+  });
+}
+function chooseTaskPreset(id){
+  if(!Object.hasOwn(TASK_PRESETS,id)) return false;
+  V.TASK = TASK_PRESETS[id].value;
+  document.querySelectorAll('[data-field="TASK"]').forEach(el => { el.value = V.TASK; });
+  paintTaskPresets();
+  save(); refill();
+  return true;
+}
 function zeroRow(f){
   const bad = invalid(f.k);
   const filled = V[f.k] && !bad;
   return '<tr class="' + (filled ? (f.preset ? 'preset' : '') : 'empty') + '" data-row="' + f.k + '">'
     + '<td class="lbl">' + f.label + '</td>'
     + '<td><input data-field="' + f.k + '" value="' + esc(V[f.k] || '')
-    + '" spellcheck="false" placeholder="for example ' + esc(f.ex) + '"></td>'
+    + '" spellcheck="false" placeholder="for example ' + esc(f.ex) + '">' + (f.k === 'TASK' ? taskPresetHtml() : '') + '</td>'
     + '<td class="use" data-use="' + f.k + '">'
     + (filled && f.preset ? '<span class="preset-tag">prefilled</span> ' : '')
     + esc(bad ? 'Check: ' + RULES[f.k][1] : f.use) + '</td></tr>';
@@ -2589,6 +2611,7 @@ document.addEventListener('input', e => {
     if(t !== e.target.value) e.target.value = t;
   }
   V[f] = e.target.value;
+  if(f === 'TASK') paintTaskPresets();
   if(f === 'MINI_DATA') V.MINI_DATA_FOR = valueOf('TRAIN_DS');
   if(f === 'MINI_POLICY') V.MINI_POLICY_FOR = miniPolicyRun();
   if(f === 'AIR_DROP_FOLDER') V.AIR_DROP_FOR = valueOf('MINI_POLICY_NAME');
@@ -2764,6 +2787,8 @@ document.addEventListener('click', e => {
   }
   const mk = t.closest('[data-markk]');
   if(mk){ V[mk.dataset.markk] = mk.dataset.markv; save(); rerenderKeep(); return; }
+  const taskPreset = t.closest('[data-task-preset]');
+  if(taskPreset){ chooseTaskPreset(taskPreset.dataset.taskPreset); return; }
   const db = t.closest('[data-dur]');
   if(db){ V.DUR = db.dataset.dur; save(); rerenderKeep(); return; }
   const markCount = t.closest('[data-mark-count]');
