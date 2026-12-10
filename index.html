@@ -2404,15 +2404,54 @@ function recordFolderHtml(){
   return '<br>To show the folder, enter the Arm name in the recording settings and set episode counts for the selected marks.';
 }
 function configuredPolicyStep(s){
-  if(!s || s.key !== 'A26' || route !== 'mac_mini') return s;
+  if(!s) return s;
+  const relevant = ['A23','A25','A26','A27'].includes(s.key);
+  if(!relevant || route !== 'mac_mini') return s;
   const name = valueOf('MINI_POLICY_NAME');
   const approved = 'act_bench_5_again_merged_48k_33b21397';
   const bench = valueOf('FOLLOWER') === 'bench_5_follower';
-  if(name === approved && !bench)
+  if(name === approved && !bench && ['A26','A27'].includes(s.key))
     return {...s, cmds: ['printf "%s\\n" "STOP: this whiteboard checkpoint needs the original Bench 5 follower setup."'], after: '', looks: ['Check the follower in Bench details. No motion is started by this command.']};
   const hasBenchDefaults = bench && valueOf('WORKSHOP') === '2026-12-04_bench_5'
     && valueOf('TASK') === TASK_PRESETS.whiteboard.value;
   if(!(name === approved && bench) && !(!name && hasBenchDefaults)) return s;
+  if(s.key === 'A23'){
+    const command = 'out="$HOME/FollowMe/{{WORKSHOP}}/5 Run and evaluate/camera-alignment/reference_from_dataset.png"\n'
+      + 'mkdir -p "$(dirname "$out")" && '
+      + '"$HOME/miniforge3/envs/lerobot/bin/ffmpeg" -y -v error -ss 24.233333 '
+      + '-i "$HOME/lerobot_data/so101_bench_5_A8_marktest_again_merged_curated/videos/observation.images.front/chunk-000/file-001.mp4" '
+      + '-frames:v 1 "$out" && printf "CAMERA REFERENCE SAVED: %s\\n" "$out"';
+    return {...s, cmds: [command]};
+  }
+  if(s.key === 'A25'){
+    return {...s, cmds: ['bash "$HOME/Downloads/Follow-Me-Gripper-Readonly-Bench5.sh" && bash "$HOME/Downloads/Follow-Me-Start-Compare-Bench5.sh"'],
+      looks: ['Status and Torque_Enable must both be 0. Then compare the live prediction with a moving recorded start. If the live prediction is nearly still, or Terminal prints STOP, do not run the policy.']};
+  }
+  if(s.key === 'A27'){
+    const ranked = [
+      '{', 'S=0', 'DONE=0', 'for RUN in 1 2 3 4 5; do',
+      '  printf "\\nMark {{BMARK}}, run %s of 5. Set the eraser in its recorded start position. Press Enter when ready or type q to stop: " "$RUN"',
+      '  read -r REPLY || break', '  [ "$REPLY" = q ] && break',
+      '  LOG=$(mktemp) || break',
+      '  if (set -o pipefail; bash "$HOME/Downloads/Follow-Me-Observed-Finish-Bench5.sh" 2>&1 | tee "$LOG") && grep -Fxq "Completion: release followed by approach to start pose" "$LOG"; then',
+      '    rm -f "$LOG"',
+      '  else',
+      '    rm -f "$LOG"',
+      '    printf "\\nRun did not finish cleanly. Stop and check the Terminal output before trying again.\\n"',
+      '    break',
+      '  fi',
+      '  DONE=$((DONE + 1))',
+      '  printf "Did it wipe, put the eraser down and return? Type y or n, then press Enter: "',
+      '  read -r REPLY || break', '  [ "$REPLY" = y ] && S=$((S + 1))',
+      'done',
+      'if [ "$DONE" -eq 5 ]; then',
+      '  printf "\\nMark {{BMARK}}: %s out of 5. Enter that score in Follow Me.\\n" "$S"',
+      'else',
+      '  printf "\\nOnly %s of 5 runs finished. Do not enter a score out of 5 yet.\\n" "$DONE"',
+      'fi', '}'
+    ].join('\n');
+    return {...s, cmds: [ranked]};
+  }
   return {...s, cmds: ['bash "$HOME/Downloads/Follow-Me-Observed-Finish-Bench5.sh"'],
     after: '',
     looks: ['Watch the arm and eraser. This run stops when the policy puts the eraser down and returns; there is no scripted return. Continue to Review the policy run and choose what the arm actually did.']};
