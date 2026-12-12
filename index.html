@@ -310,8 +310,27 @@ ol.doit li::marker{color:var(--faint);font-weight:700;font-size:11.5px;}
 @media(max-width:620px){.jfig.marks .mkpair{grid-template-columns:1fr;}}
 .jfig.marks .jname{margin-bottom:4px;}
 .jfig .mko{fill:var(--g1);}
-.jfig.wb-guide{max-width:530px;margin:10px 0 14px;padding:8px 10px 12px;}
-.wb-guide figcaption{padding:0 10px;text-align:center;font-size:12px;line-height:1.55;color:var(--body);font-weight:650;}
+.jfig.wb-guide{margin:10px 0 14px;}
+.wb-guide .mkpair{gap:18px;}
+.wb-guide .mkcol + .mkcol{border-left:1px solid var(--line);padding-left:18px;}
+@media(max-width:620px){.wb-guide .mkcol + .mkcol{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:12px;}}
+.wb-guide .wb-board{fill:var(--sunk);stroke:var(--line2);stroke-width:1.5;}
+.wb-guide .wb-table,.wb-guide .wb-surface{fill:none;stroke:var(--line2);stroke-width:2;stroke-linecap:round;}
+.wb-guide .wb-surface{stroke:var(--muted);stroke-width:1.4;}
+.wb-guide .wb-base{fill:var(--line2);}
+.wb-guide .wb-links,.wb-guide .wb-jaw{fill:none;stroke:var(--text);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;}
+.wb-guide .wb-jaw{stroke-width:3.8;}
+.wb-guide .wb-joint{fill:var(--panel);stroke:var(--g3);stroke-width:3.5;}
+.wb-guide .wb-eraser{fill:var(--g1);stroke:var(--panel);stroke-width:1.2;}
+.wb-guide .wb-dock{fill:none;stroke:var(--line2);stroke-width:1.1;stroke-dasharray:3 2;}
+.wb-guide .wb-loop,.wb-guide .wb-drawn{fill:none;stroke:var(--g4);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+.wb-guide .wb-loop{stroke-dasharray:4 4;opacity:.42;}
+.wb-guide .wb-label{fill:var(--muted);font:600 10.5px system-ui,sans-serif;}
+.wb-guide .wb-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:3px;color:var(--muted);font-size:11px;}
+.wb-guide .wb-controls .calplay{margin:0;min-width:68px;}
+.wb-guide .wb-controls .calplay:disabled{opacity:.6;cursor:default;}
+.wb-guide .wb-stage{color:var(--body);font-weight:650;}
+.wb-guide .wb-note{margin-left:auto;}
 .calplay{margin-top:8px;font-size:10px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;padding:5px 11px;
   border-radius:8px;border:1.5px solid var(--g1);color:var(--g1);background:var(--sunk);}
 .calplay:hover{color:var(--text);background:color-mix(in srgb, var(--g1) 16%, transparent);}
@@ -2581,23 +2600,98 @@ function taskGuideStep(s){
     look:'The eraser has a fixed spot, and the full wiping path stays inside the board.',
     stuck:[]};
 }
+const WB_REST = [105, 126, 35], WB_DOCK = [148, 137, 0];
+function wbLoop(u){
+  const a = u * 2 * Math.PI;
+  return [244 + 78 * Math.sin(a), 92 + 28 * Math.sin(2*a), 0];
+}
+function wbFrame(t) {
+  const mix = (a,b,u) => {
+    const v = Math.max(0, Math.min(1,u)), e = v*v*(3-2*v);
+    return a.map((n,i)=>n+(b[i]-n)*e);
+  };
+  const overDock = [WB_DOCK[0], WB_DOCK[1], 28], center = wbLoop(0);
+  let at = WB_REST, held = false, path = 0, label = 'REST';
+  if(t > .04 && t < .26){
+    at = t < .16 ? mix(WB_REST,overDock,(t-.04)/.12) : mix(overDock,WB_DOCK,(t-.16)/.10);
+    label = 'Pick up the eraser';
+  } else if(t >= .26 && t < .38){
+    at = mix(WB_DOCK,center,(t-.26)/.12); at[2] = 18*Math.sin(Math.PI*(t-.26)/.12);
+    held = true; label = 'Pick up the eraser';
+  } else if(t >= .38 && t < .78){
+    path = (t-.38)/.40;
+    at = wbLoop(path); held = true; label = 'Wipe the figure-eight';
+  } else if(t >= .78 && t < .89){
+    path = 1; at = mix(center,WB_DOCK,(t-.78)/.11); at[2] = 16*Math.sin(Math.PI*(t-.78)/.11);
+    held = true; label = 'Put the eraser back';
+  } else if(t >= .89){
+    path = 1; label = t >= .99 ? 'REST' : 'Return to REST';
+    at = t < .93 ? mix(WB_DOCK,overDock,(t-.89)/.04) : mix(overDock,WB_REST,(t-.93)/.065);
+  }
+  return {at, held, path, label};
+}
+function wbArm(base, target, side, held) {
+  const [x,y] = target, [bx,by] = base;
+  const dx=x-bx, dy=y-by, d=Math.hypot(dx,dy) || 1, ux=dx/d, uy=dy/d;
+  const wx=x-ux*13, wy=y-uy*13;
+  const elbow=[bx+(wx-bx)*.49+uy*(side?44:32), by+(wy-by)*.49-ux*(side?44:32)];
+  const joint=(p,r)=>'<circle class="wb-joint" cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'"/>';
+  const jaw=(sign)=>'<path class="wb-jaw" d="M'+wx+' '+wy+'L'+(x+sign*(-uy)*(held?4.5:7))+' '+(y+sign*ux*(held?4.5:7))+'"/>';
+  return '<path class="wb-links" d="M'+bx+' '+by+'L'+elbow.join(' ')+'L'+wx+' '+wy+'"/>'
+    + joint(base,7)+joint(elbow,7)+jaw(-1)+jaw(1)+joint([wx,wy],5.5);
+}
+function wbTrail(u) {
+  const count=Math.max(0,Math.ceil(u*96));
+  if(!count) return '';
+  return Array.from({length:count+1},(_,i)=>{
+    const p=wbLoop(u*i/count);
+    return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);
+  }).join('');
+}
+function wbView(mode,s){
+  const side=mode==='side';
+  const project = p => side ? [314-(p[1]-31)*1.07,153-p[2]] : p;
+  const p=project(s.held?s.at:WB_DOCK);
+  const eraser='<rect class="wb-eraser" x="'+(p[0]-9)+'" y="'+(p[1]-(side?7:5.5))+'" width="18" height="'+(side?7:11)+'" rx="2.3"/>';
+  const dock=project(WB_DOCK);
+  return (side
+    ? '<path class="wb-table" d="M25 166H358"/><rect class="wb-board" x="158" y="153" width="186" height="10" rx="3"/>'
+      +'<path class="wb-surface" d="M158 153h186"/><text class="wb-label" x="341" y="186" text-anchor="end">board edge</text>'
+      +'<rect class="wb-base" x="37" y="144" width="58" height="21" rx="5"/>'
+    : '<rect class="wb-board" x="126" y="24" width="218" height="137" rx="8"/>'
+      +'<path class="wb-loop" d="'+wbTrail(1)+'"/><path class="wb-drawn" d="'+wbTrail(s.path)+'"/>'
+      +'<rect class="wb-dock" x="'+(dock[0]-13)+'" y="'+(dock[1]-9)+'" width="26" height="18" rx="4"/>'
+      +'<text class="wb-label" x="166" y="141">eraser spot</text>'
+      +'<rect class="wb-base" x="36" y="153" width="58" height="21" rx="5"/>')
+    +wbArm(side?[65,144]:[65,159],project(s.at),side,s.held)+eraser;
+}
 function whiteboardFig(){
-  return `<figure class="jfig wb-guide" data-whiteboard-guide>
-    <svg viewBox="0 0 400 222" role="img" aria-label="A whiteboard with a figure-eight wiping path. The eraser has one pickup and drop-off spot.">
-      <defs><marker id="wb-direction" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--g4)"/></marker></defs>
-      <rect x="16" y="13" width="368" height="195" rx="13" fill="var(--sunk)" stroke="var(--line2)" stroke-width="2"/>
-      <path d="M42 42h24m-24 0v19m316-19h-24m24 0v19M42 179h24m-24 0v-19m316 19h-24m24 0v-19" fill="none" stroke="var(--line2)" stroke-width="2" stroke-linecap="round"/>
-      <path d="M200 104C162 53 111 49 99 87S134 150 200 104 289 57 301 87 270 157 200 104Z"
-        fill="none" stroke="var(--g4)" stroke-opacity=".13" stroke-width="30" stroke-linecap="round"/>
-      <path d="M200 104C162 53 111 49 99 87S134 150 200 104 289 57 301 87 270 157 200 104Z"
-        fill="none" stroke="var(--g4)" stroke-width="4" stroke-linecap="round"/>
-      <path d="M124 65q-10 2-16 9m174 3q9 6 13 15" fill="none" stroke="var(--g4)" stroke-width="3" marker-end="url(#wb-direction)"/>
-      <rect x="49" y="157" width="33" height="18" rx="4" fill="var(--g1)"/>
-      <path d="M56 163h18m-18 5h18" stroke="var(--sunk)" stroke-width="1.5" stroke-linecap="round"/>
-      <text x="91" y="171" fill="var(--text)" font-family="system-ui, sans-serif" font-size="14" font-weight="600">Eraser spot</text>
-    </svg>
-    <figcaption>Pick up → wipe in a figure-eight → put the eraser back → return to REST</figcaption>
-  </figure>`;
+  const s=wbFrame(0);
+  const view=(mode,title,detail,alt)=>'<div class="mkcol"><div class="jname">'+title+' <i>'+detail+'</i></div>'
+    +'<svg viewBox="0 0 372 190" role="img" aria-label="'+alt+'"><g data-wbview="'+mode+'">'+wbView(mode,s)+'</g></svg></div>';
+  return '<figure class="jfig marks wb-guide" data-whiteboard-guide>'
+    +'<div class="mkpair">'
+    +view('top','from above','the eraser traces a figure-eight','Top view: the follower traces a figure-eight on the board.')
+    +view('side','from the side','the eraser stays on the board while wiping','Side view: the follower lowers the eraser to the board, then lifts to put it back.')
+    +'</div><figcaption class="wb-controls"><button class="calplay" type="button" data-wbplay>Play</button>'
+    +'<span class="wb-stage" data-wbstage>REST</span><span class="wb-note">Illustration only</span></figcaption></figure>';
+}
+function runWhiteboardAnim(fig){
+  if(!fig || fig.dataset.running==='1') return;
+  const top=fig.querySelector('[data-wbview="top"]'), side=fig.querySelector('[data-wbview="side"]');
+  const stage=fig.querySelector('[data-wbstage]'), btn=fig.querySelector('[data-wbplay]');
+  fig.dataset.running='1'; btn.disabled=true; btn.textContent='Playing';
+  let start;
+  const tick = now=>{
+    if(!fig.isConnected) return;
+    start ??= now;
+    const t=Math.min(1,(now-start)/8500), s=wbFrame(t);
+    top.innerHTML=wbView('top',s); side.innerHTML=wbView('side',s);
+    if(stage.textContent!==s.label) stage.textContent=s.label;
+    if(t<1) return requestAnimationFrame(tick);
+    fig.dataset.running='0'; btn.disabled=false; btn.textContent='Replay';
+  };
+  requestAnimationFrame(tick);
 }
 function figKind(kind){
   if(HF_FIGS[kind]) return '<figure class="hffig">' + HF_FIGS[kind] + '</figure>';
@@ -3213,6 +3307,8 @@ document.addEventListener('click', e => {
   if(b) runCalAnim(b.closest('[data-caljoint]'));
   const m = e.target.closest && e.target.closest('[data-markplay]');
   if(m) runMarksAnim();
+  const w = e.target.closest && e.target.closest('[data-wbplay]');
+  if(w) runWhiteboardAnim(w.closest('[data-whiteboard-guide]'));
 });
 function rerenderKeep(){
   const keep = window.scrollY; render(); window.scrollTo(0, keep);
