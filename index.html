@@ -629,6 +629,9 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 .fm-detect-result .findname { margin: 0; }
 .fm-cal-manual { margin-top: 10px; }
 .fm-cal-manual[open] .askrow { margin-top: 8px; }
+.fm-replay-confirm { display:flex; align-items:center; gap:8px; margin:4px 0 22px; cursor:pointer; }
+.fm-replay-confirm input { accent-color:var(--sc); width:16px; height:16px; }
+.fm-replay-body .cmd-head { flex-wrap:wrap; }
 </style>
 </head>
 <body>
@@ -2166,6 +2169,7 @@ function goTo(p, focus, scrollId, fromHistory = false){
   const locked = timingLockedStep(p);
   const previous = PAGE;
   PAGE = locked ? 'C1' : p;
+  if(PAGE !== previous){ fmBenchReplayMode=false; fmBenchReplayPassed=false; }
   save(); render();
   if(fromHistory){
     if(PAGE !== p){
@@ -2686,6 +2690,54 @@ document.addEventListener('click', e => {
   rerenderKeep();
   document.querySelector('[data-calibration-mode][aria-pressed="true"]')?.focus({preventScroll:true});
 });
+const FM_BENCH_REPLAY_PY = "#!/usr/bin/env python3\n\"\"\"Bench 5 only: replay already-sent commands from the verified Dec 10 run.\n\nDefault: validate files offline. --check reads the arm, without configuring\nit or sending movement commands. --play requires local interactive consent.\nDoes not run a policy, use a camera, write a calibration, or loop.\n\"\"\"\nimport argparse\nimport csv\nimport hashlib\nimport io\nimport math\nimport os\nfrom pathlib import Path\nimport signal\nimport stat\nimport sys\nimport time\n\nROOT = Path.home() / \"FollowMe\" / \"2026-12-04_bench_5\"\nTRACE = ROOT / \"5 Run and evaluate\" / \"Follow-Me-Observed-Finish-Trace-20261210-013513-389256.csv\"\nCAL = ROOT / \"calibration\" / \"robots\" / \"so_follower\" / \"bench_5_follower.json\"\nTRACE_SHA = \"71c47bea78057ecc93d8f2214c5347fae80e32f0ec7e6e6f7714139b83cb15b9\"\nCAL_SHA = \"65b25698eee4b7f7bd22dfc5909cce43d489c491467d596fb6f39a2963dbd7aa\"\nPORT = \"/dev/cu.usbmodem5B7B0166151\"\nJOINTS = (\"shoulder_pan\", \"shoulder_lift\", \"elbow_flex\", \"wrist_flex\", \"wrist_roll\", \"gripper\")\nKEYS = tuple(m + \".pos\" for m in JOINTS)\n\nclass ReplayStop(Exception):\n    pass\n\ndef pinned(path, checksum):\n    raw = path.read_bytes()\n    if hashlib.sha256(raw).hexdigest() != checksum:\n        raise ReplayStop(\"Unexpected file contents: \" + str(path))\n    return raw\n\ndef load_trace():\n    rows = []\n    for row in csv.DictReader(io.StringIO(pinned(TRACE, TRACE_SHA).decode(\"utf-8\"))):\n        t = float(row[\"send_start_s\"])\n        pose = tuple(float(row[\"state.\" + k]) for k in KEYS)\n        sent = tuple(float(row[\"sent.\" + k]) for k in KEYS)\n        if not all(math.isfinite(v) for v in (t, *pose, *sent)) or (rows and t <= rows[-1][0]):\n            raise ReplayStop(\"Invalid trajectory timing or position.\")\n        rows.append((t, pose, sent))\n    if len(rows) != 1893 or not 31 < rows[-1][0] - rows[0][0] < 33:\n        raise ReplayStop(\"Unexpected trajectory length.\")\n    return rows\n\ndef check_status(bus):\n    for motor in JOINTS:\n        status = bus.read(\"Status\", motor, normalize=False, num_retry=0)\n        if status != 0:\n            raise ReplayStop(f\"{motor} reports Status={status}.\")\n\ndef observation(robot):\n    data = robot.bus.sync_read(\"Present_Position\", num_retry=0)\n    result = tuple(float(data[m]) for m in JOINTS)\n    if not all(math.isfinite(x) for x in result):\n        raise ReplayStop(\"Invalid measured position.\")\n    return result\n\ndef require_start(robot, rows):\n    pose = observation(robot)\n    expected = rows[0][1]\n    diff = tuple(abs(x - y) for x, y in zip(pose, expected))\n    print(\"Joint                  Now    Recorded start\")\n    for m, x, y in zip(JOINTS, pose, expected):\n        print(f\"{m:19} {x:6.1f} {y:14.1f}\")\n    if any(d > lim for d, lim in zip(diff, (5,5,5,5,5,7))):\n        raise ReplayStop(\"Start pose differs from the recorded REST pose. No automatic repositioning.\")\n\ndef replay(robot, rows, clock=time):\n    # Follow only recorded send targets, never infer an action or catch up in bursts.\n    limits = tuple(max(abs(r[1][i] - r[2][i]) for r in rows) + 5 for i in range(len(KEYS)))\n    started = clock.monotonic()\n    last_sent, last_recorded, next_status = started, rows[0][0], started\n    for i, (recorded, expected, action) in enumerate(rows):\n        if i:\n            dt = max(1.0/75.0, recorded - last_recorded)\n            clock.sleep(max(0.0, last_sent + dt - clock.monotonic()))\n        now = clock.monotonic()\n        if now - started > 50:\n            raise ReplayStop(\"Replay fell behind its safety time limit.\")\n        if now >= next_status:\n            check_status(robot.bus)\n            next_status = now + .15\n        actual = observation(robot)\n        if any(abs(x-y) > limit for x,y,limit in zip(actual,expected,(14,14,14,14,14,17))):\n            raise ReplayStop(\"Arm or gripper has diverged from the recorded movement.\")\n        if any(abs(x-y) > limit for x,y,limit in zip(actual,action,limits)):\n            raise ReplayStop(\"Next target is too far from the measured position.\")\n        last_sent = clock.monotonic()\n        robot.send_action(dict(zip(KEYS, action)))\n        last_recorded = recorded\n    clock.sleep(.35)\n    check_status(robot.bus)\n    if any(abs(x-y)>8 for x,y in zip(observation(robot)[:5],rows[0][1][:5])):\n        raise ReplayStop(\"The arm did not finish near the recorded REST pose.\")\n    print(\"REPLAY COMPLETE: measured arm pose returned near REST. Confirm eraser placement visually.\")\n\ndef shutdown(_sig, _frame):\n    raise KeyboardInterrupt\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    group = parser.add_mutually_exclusive_group()\n    group.add_argument(\"--check\", action=\"store_true\", help=\"Read Bench 5; do not enable torque or send actions.\")\n    group.add_argument(\"--play\", action=\"store_true\", help=\"Play once on the original Bench 5 after confirmation.\")\n    args = parser.parse_args()\n    armed = False\n    robot = None\n    try:\n        pinned(CAL, CAL_SHA)\n        rows = load_trace()\n        print(f\"Validated the successful Dec 10 Bench 5 trace ({len(rows)} commands).\")\n        if not (args.check or args.play):\n            return 0\n        if not stat.S_ISCHR(Path(PORT).stat().st_mode):\n            raise ReplayStop(\"Bench 5 follower port is not present.\")\n        from lerobot.robots.so_follower.config_so_follower import SOFollowerRobotConfig\n        from lerobot.robots.so_follower.so_follower import SOFollower\n        robot = SOFollower(SOFollowerRobotConfig(port=PORT, id=\"bench_5_follower\", calibration_dir=CAL.parent,\n                                                cameras={}, use_degrees=True, disable_torque_on_disconnect=True))\n        robot.bus.connect()\n        if not robot.is_calibrated:\n            raise ReplayStop(\"Connected arm does not match the pinned Bench 5 calibration.\")\n        check_status(robot.bus)\n        require_start(robot, rows)\n        if args.check:\n            print(\"CHECK OK: same calibration and starting pose. No movement commands were sent.\")\n            return 0\n        if not sys.stdin.isatty():\n            raise ReplayStop(\"Launch from an interactive Terminal.\")\n        print(\"This is ONE physical replay. Match the original board and eraser placement,\")\n        print(\"clear the work area, and keep the power cutoff within reach. The script does not see the board.\")\n        if input(\"Type REPLAY BENCH 5 to start, or Return to cancel: \").strip() != \"REPLAY BENCH 5\":\n            print(\"Cancelled. No motion commands were sent.\")\n            return 0\n        check_status(robot.bus)\n        require_start(robot, rows)\n        armed = True\n        robot.configure()\n        check_status(robot.bus)\n        require_start(robot, rows)\n        replay(robot, rows)\n        return 0\n    except (Exception, KeyboardInterrupt) as e:\n        print(f\"STOP: {e or 'interrupted'}. No automatic repositioning; do not retry until checked.\", file=sys.stderr)\n        return 1\n    finally:\n        if robot is not None and robot.bus.is_connected:\n            try:\n                robot.bus.disconnect(disable_torque=armed)\n            except Exception:\n                robot.bus.port_handler.closePort()\n                print(\"Torque shutdown could not be verified. Cut follower power with the hardware switch.\", file=sys.stderr)\n                return 1\n\nif __name__ == \"__main__\":\n    signal.signal(signal.SIGTERM, shutdown)\n    sys.exit(main())\n";
+let fmBenchReplayMode = false, fmBenchReplayPassed = false;
+function fmReplayAllowed(){
+  return route === 'mac_mini' && valueOf('WORKSHOP') === '2026-12-04_bench_5'
+    && valueOf('FOLLOWER') === 'bench_5_follower'
+    && valueOf('MINI_POLICY_NAME') === 'act_bench_5_again_merged_48k_33b21397'
+    && valueOf('CAM') === '0'
+    && /^\/dev\/(?:tty|cu)\.usbmodem5B7B0166151$/.test(valueOf('FPORT'));
+}
+function fmReplayCommand(part){
+  return '"$HOME/miniforge3/envs/lerobot/bin/python" -c "$(cat <<\'FOLLOW_ME_REPLAY_PY\'\n'
+    + FM_BENCH_REPLAY_PY.trimEnd() + '\nFOLLOW_ME_REPLAY_PY\n)" --' + part;
+}
+function fmReplayChoices(){
+  return '<div class="run-outcome fm-replay-choices" role="group" aria-label="How to run Bench 5">'
+    + '<button type="button" data-fm-replay-mode="policy" aria-pressed="' + !fmBenchReplayMode + '"><strong>Run the policy</strong><span>Let the trained model choose each movement.</span></button>'
+    + '<button type="button" data-fm-replay-mode="replay" aria-pressed="' + fmBenchReplayMode + '"><strong>Replay prior policy</strong><span>Repeat the recorded Bench 5 movement without the model.</span></button></div>';
+}
+function fmReplayBody(){
+  const check = '<div class="cmd"><div class="cmd-head"><b>Check starting pose · no motion</b>'
+    + auxTerminal('fm-replay-cmd','check') + '</div>' + lookHtml('CHECK OK', 0) + '</div>';
+  const play = '<div class="cmd"><div class="cmd-head"><b>Play the saved movement once</b>'
+    + (fmBenchReplayPassed ? auxTerminal('fm-replay-cmd','play') : '<span class="cmdmach">Complete the start check first</span>')
+    + '</div>' + lookHtml('REPLAY COMPLETE. Confirm the eraser was put back and the arm returned to REST.', 1) + '</div>';
+  return '<div class="step-body fm-replay-body"><div class="fm-replay-cards"><p class="takenote">Bench 5 only. Replays the December 10 trace from this Mac. It does not use the camera or count as an autonomous policy run.</p>'
+    + '<ol class="what doit"><li>Set the arm to its recorded REST pose. Put the board and eraser in their recorded positions. Run the check below.</li></ol>' + check
+    + '<label class="fm-replay-confirm"><input type="checkbox" data-fm-replay-confirm' + (fmBenchReplayPassed ? ' checked' : '') + '> Terminal showed CHECK OK</label>'
+    + '<ol class="what doit" start="2"><li>Clear the work area. Run the replay command and type <code>REPLAY BENCH 5</code> only when the station is ready. The command checks the starting pose again before moving.</li></ol>' + play + '</div></div>';
+}
+document.addEventListener('click', e => {
+  if(PAGE !== 'A26' || !fmReplayAllowed()) return;
+  const mode=e.target.closest?.('[data-fm-replay-mode]');
+  if(mode){
+    fmBenchReplayMode=mode.dataset.fmReplayMode === 'replay';
+    fmBenchReplayPassed=false;rerenderKeep();
+    document.querySelector('[data-fm-replay-mode][aria-pressed="true"]')?.focus({preventScroll:true});
+    return;
+  }
+  const cmd=e.target.closest?.('[data-fm-replay-cmd]');
+  if(!cmd || !fmBenchReplayMode) return;
+  const part=cmd.dataset.fmReplayCmd;
+  if(part==='check' || (part==='play' && fmBenchReplayPassed)) terminalCopy(cmd,fmReplayCommand(part));
+});
+document.addEventListener('change', e => {
+  if(PAGE !== 'A26' || !fmReplayAllowed() || !fmBenchReplayMode || !e.target.matches?.('[data-fm-replay-confirm]')) return;
+  fmBenchReplayPassed=e.target.checked;rerenderKeep();
+  document.querySelector('[data-fm-replay-confirm]')?.focus({preventScroll:true});
+});
 function configuredPolicyStep(s){
   if(!s) return s;
   if(s.key === 'A7') return calibrationStep(s);
@@ -2761,6 +2813,13 @@ function configuredPolicyStep(s){
 
 function stepHtml(s, i){
   s = configuredPolicyStep(s);
+  const benchReplay = s.key === 'A26' && fmReplayAllowed();
+  if(benchReplay && fmBenchReplayMode){
+    const k=kickerOf(s);
+    return '<section class="step" id="s' + i + '" data-key="' + s.key + '" style="--sc:var(--' + k.col + ')">' + toplineStep(s)
+      + '<h1><span class="h1num">' + esc(STEPNUM[s.key] || '') + '</span>Replay prior policy</h1>'
+      + fmReplayChoices() + fmReplayBody() + footerHtml(s.key,false) + '</section>';
+  }
   const outcome = V['RUN_OUTCOME_' + route];
   const stalled = recoveryRun();
   const review = s.key === 'A27';
@@ -2904,7 +2963,7 @@ function stepHtml(s, i){
     + (s.intro ? '<p class="intro">' + esc(fill(s.intro)) + '</p>' : '')
     + (s.warn ? '<p class="note warn">' + esc(s.warn) + '</p>' : (s.opt ? '<p class="note opt">' + esc(s.opt) + '</p>' : ''))
     + (review ? '<p class="takenote">Choose <strong>No meaningful motion</strong> if the arm stood still or only twitched.</p>' : '')
-    + (s.key === 'A7' ? calibrationChoices() : '') + runChoices + recordAgain + trainingDataCards
+    + (benchReplay ? fmReplayChoices() : '') + (s.key === 'A7' ? calibrationChoices() : '') + runChoices + recordAgain + trainingDataCards
     + (s.moves ? '<p class="critical"><b>!</b><span><strong>Arm moves.</strong> Clear the area; keep a hand on the power switch. Never grab a moving arm.</span></p>' : '')
     + (s.slow ? '<p class="takenote">' + lineText(s.slow) + '</p>' : '')
     + (!review && s.takeover ? '<p class="takenote">Follow the prompts as they appear. Some recording steps also give spoken cues.</p>' : '')
