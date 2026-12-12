@@ -2745,12 +2745,13 @@ function fmReplayBody(){
     + '<p class="takenote">Bench 5 only. Replays the December 10 trace from this Mac. It does not use the camera or count as an autonomous policy run.</p>'
     + '<section class="fm-replay-part" aria-labelledby="fm-pose-title"><h2 id="fm-pose-title">1. Set the starting pose</h2>'
     + '<p>These six values are the recorded REST pose. With follower power off and the arm supported, set the pose by hand. Power on and run the read-only check below.</p>'
-    + pose + check
+    + pose
     + '<div class="fm-replay-repeat"><h3>Adjust and check again until CHECK OK</h3>'
     + '<ol><li>Compare the two Terminal columns. <strong>Now</strong> is what the arm measures right now. <strong>Recorded start</strong> is the target shown above.</li>'
     + '<li>If the pose is still off, power the follower off, support the arm and adjust the joints that differ. Power it back on.</li>'
-    + '<li>In Terminal, press <kbd>↑</kbd> to recall the last command. Make sure it’s the check launcher, then press <kbd>Return</kbd>. When prompted, click <strong>2. Copy command</strong> in part 1 above, then press Return in Terminal without pasting. Repeat the adjustments and check until you see <strong>CHECK OK</strong>.</li></ol>'
+    + '<li>In Terminal, press <kbd>↑</kbd> to recall the last command. Make sure it’s the check launcher, then press <kbd>Return</kbd>. When prompted, click <strong>2. Copy command</strong> in the check box below, then press Return in Terminal without pasting. Repeat the adjustments and check until you see <strong>CHECK OK</strong>.</li></ol>'
     + '<p>If Terminal reports a motor or calibration error, stop instead of repeating.</p></div>'
+    + check
     + '<label class="fm-replay-confirm"><input type="checkbox" data-fm-replay-confirm' + (fmBenchReplayPassed ? ' checked' : '') + '> Terminal showed CHECK OK</label></section>'
     + '<section class="fm-replay-part" aria-labelledby="fm-play-title"><h2 id="fm-play-title">2. Replay the saved movement</h2>'
     + (fmBenchReplayPassed ? '<p>Put the board and eraser in their recorded positions, clear the area, then copy and run the replay command. Type <code>REPLAY BENCH 5</code> when the station is ready. The starting pose is checked again before motion.</p>' : '')
