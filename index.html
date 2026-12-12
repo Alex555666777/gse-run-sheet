@@ -2567,15 +2567,32 @@ function taskGuideStep(s){
     look:'The eraser has a fixed spot, and the full wiping path stays inside the board.',
     stuck:[]};
 }
-function whiteboardMarksState(t){
-  const a=t*3*2*Math.PI;
+function whiteboardSweep(turn){
+  const a=turn*2*Math.PI;
   const dx=51.7*Math.sin(a), dy=79-21*Math.sin(2*a);
   const r=Math.hypot(dx,dy/PLAN_SQUASH);
   const pan=Math.asin(dx/r/PLAN_GAIN)*180/Math.PI;
   return {p:pan,x:BASE_X+(SIDE_X-BASE_X)*r/PLAN_R,y:GRAB_Y,g:5,hold:true};
 }
+const WB_LEFT=whiteboardSweep(-.25), WB_RIGHT=whiteboardSweep(.25);
+const WB_EMPTY={p:0,x:SIDE_X-31,y:GRAB_Y-52,g:32,hold:false};
+const WB_HOVER={...WB_LEFT,y:GRAB_Y-45,g:32,hold:false};
+const WB_OPEN={...WB_LEFT,g:32,hold:false};
+function whiteboardMarksState(t){
+  const between=(a,b,from,to)=>{
+    const u=Math.max(0,Math.min(1,(t-from)/(to-from))),e=u*u*(3-2*u);
+    return {p:a.p+(b.p-a.p)*e,x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e,g:a.g+(b.g-a.g)*e,hold:false};
+  };
+  if(t<.10) return between(WB_EMPTY,WB_HOVER,0,.10);
+  if(t<.16) return between(WB_HOVER,WB_OPEN,.10,.16);
+  if(t<.21) return between(WB_OPEN,WB_LEFT,.16,.21);
+  if(t<.83) return whiteboardSweep(-.25+3*(t-.21)/.62);
+  if(t<.89) return between(WB_LEFT,WB_OPEN,.83,.89);
+  if(t<.94) return between(WB_OPEN,WB_HOVER,.89,.94);
+  return between(WB_HOVER,WB_EMPTY,.94,1);
+}
 const WHITEBOARD_MARKS_GUIDE=Array.from({length:65},(_,i)=>{
-  const s=whiteboardMarksState(i/192);
+  const s=whiteboardSweep(i/64);
   const p=planPos(s.p,s.x-BASE_X);
   return (i?'L':'M')+p.map(n=>n.toFixed(1)).join(' ');
 }).join('')+'Z';
@@ -2584,13 +2601,12 @@ function wbRangeArm(mode,s,cls){
     : frontArm(armIK(s.x,s.y),s.p,s.g,cls);
 }
 const WHITEBOARD_RANGE=Object.fromEntries(['plan','front'].map(mode=>[
-  mode, wbRangeArm(mode,whiteboardMarksState(1/4),'ghost wb-range-left')
-    + wbRangeArm(mode,whiteboardMarksState(1/12),'ghost wb-range-right')
+  mode, wbRangeArm(mode,WB_LEFT,'ghost wb-range-left')+wbRangeArm(mode,WB_RIGHT,'ghost wb-range-right')
 ]));
 function whiteboardMarksSvg(mode,s){
-  const isPlan=mode==='plan', reach=(s.x-BASE_X)/(SIDE_X-BASE_X);
-  const pad=isPlan ? planPos(s.p,PLAN_R*reach)
-    : [BASE_X+(frontX(s.p)-BASE_X)*reach,TABLE_Y-7];
+  const isPlan=mode==='plan', eraser=s.hold?s:WB_LEFT, reach=(eraser.x-BASE_X)/(SIDE_X-BASE_X);
+  const pad=isPlan ? planPos(eraser.p,PLAN_R*reach)
+    : [BASE_X+(frontX(eraser.p)-BASE_X)*reach,TABLE_Y-7];
   const guide=isPlan ? '<path class="mkc" d="'+WHITEBOARD_MARKS_GUIDE+'"/>' : '';
   const clothHeight=isPlan?23:12;
   const apron='<rect x="'+(pad[0]-20).toFixed(1)+'" y="'+(pad[1]-clothHeight/2).toFixed(1)
@@ -2606,7 +2622,7 @@ function whiteboardFig(){
     + '<svg viewBox="66 88 288 206" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+label+'">'
     + '<g data-markbody="'+mode+'">'+whiteboardMarksSvg(mode,s)+'</g></svg></div>';
   return '<figure class="jfig marks" data-whiteboard-guide><div class="mkpair">'
-    + view('plan','from above','the eraser follows a figure-eight','Top view of the follower tracing a figure-eight with the eraser.')
+    + view('plan','from above','the eraser follows a figure-eight','Top view: the follower starts in the center, picks up the eraser on the left, traces figure-eights, and puts it back on the left.')
     + view('front','from the front','the follower sweeps back and forth','Front view of the same figure-eight as the follower sweeps from side to side.')
     + '</div><button type="button" class="calplay" data-wbplay>Play</button></figure>';
 }
