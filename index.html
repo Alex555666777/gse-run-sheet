@@ -2575,21 +2575,25 @@ function whiteboardSweep(turn){
   return {p:pan,x:BASE_X+(SIDE_X-BASE_X)*r/PLAN_R,y:GRAB_Y,g:5,hold:true};
 }
 const WB_LEFT=whiteboardSweep(-.25), WB_RIGHT=whiteboardSweep(.25);
+const WB_CROSS=whiteboardSweep(0);
+const WB_DOCK={...WB_CROSS,x:BASE_X+(79+21/2)/PLAN_SQUASH};
 const WB_EMPTY={p:0,x:SIDE_X-31,y:GRAB_Y-52,g:32,hold:false};
-const WB_HOVER={...WB_LEFT,y:GRAB_Y-45,g:32,hold:false};
-const WB_OPEN={...WB_LEFT,g:32,hold:false};
+const WB_HOVER={...WB_DOCK,y:GRAB_Y-45,g:32,hold:false};
+const WB_OPEN={...WB_DOCK,g:32,hold:false};
 function whiteboardMarksState(t){
-  const between=(a,b,from,to)=>{
+  const between=(a,b,from,to,hold=false)=>{
     const u=Math.max(0,Math.min(1,(t-from)/(to-from))),e=u*u*(3-2*u);
-    return {p:a.p+(b.p-a.p)*e,x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e,g:a.g+(b.g-a.g)*e,hold:false};
+    return {p:a.p+(b.p-a.p)*e,x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e,g:a.g+(b.g-a.g)*e,hold};
   };
-  if(t<.10) return between(WB_EMPTY,WB_HOVER,0,.10);
-  if(t<.16) return between(WB_HOVER,WB_OPEN,.10,.16);
-  if(t<.21) return between(WB_OPEN,WB_LEFT,.16,.21);
-  if(t<.83) return whiteboardSweep(-.25+3*(t-.21)/.62);
-  if(t<.89) return between(WB_LEFT,WB_OPEN,.83,.89);
-  if(t<.94) return between(WB_OPEN,WB_HOVER,.89,.94);
-  return between(WB_HOVER,WB_EMPTY,.94,1);
+  if(t<.09) return between(WB_EMPTY,WB_HOVER,0,.09);
+  if(t<.14) return between(WB_HOVER,WB_OPEN,.09,.14);
+  if(t<.18) return between(WB_OPEN,WB_DOCK,.14,.18);
+  if(t<.21) return between(WB_DOCK,WB_CROSS,.18,.21,true);
+  if(t<.83) return whiteboardSweep(-3*(t-.21)/.62);
+  if(t<.86) return between(WB_CROSS,WB_DOCK,.83,.86,true);
+  if(t<.90) return between(WB_DOCK,WB_OPEN,.86,.90);
+  if(t<.95) return between(WB_OPEN,WB_HOVER,.90,.95);
+  return between(WB_HOVER,WB_EMPTY,.95,1);
 }
 const WHITEBOARD_MARKS_GUIDE=Array.from({length:65},(_,i)=>{
   const s=whiteboardSweep(i/64);
@@ -2604,7 +2608,7 @@ const WHITEBOARD_RANGE=Object.fromEntries(['plan','front'].map(mode=>[
   mode, wbRangeArm(mode,WB_LEFT,'ghost wb-range-left')+wbRangeArm(mode,WB_RIGHT,'ghost wb-range-right')
 ]));
 function whiteboardMarksSvg(mode,s){
-  const isPlan=mode==='plan', eraser=s.hold?s:WB_LEFT, reach=(eraser.x-BASE_X)/(SIDE_X-BASE_X);
+  const isPlan=mode==='plan', eraser=s.hold?s:WB_DOCK, reach=(eraser.x-BASE_X)/(SIDE_X-BASE_X);
   const pad=isPlan ? planPos(eraser.p,PLAN_R*reach)
     : [BASE_X+(frontX(eraser.p)-BASE_X)*reach,TABLE_Y-7];
   const guide=isPlan ? '<path class="mkc" d="'+WHITEBOARD_MARKS_GUIDE+'"/>' : '';
@@ -2622,14 +2626,15 @@ function whiteboardFig(){
     + '<svg viewBox="66 88 288 206" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+label+'">'
     + '<g data-markbody="'+mode+'">'+whiteboardMarksSvg(mode,s)+'</g></svg></div>';
   return '<figure class="jfig marks" data-whiteboard-guide><div class="mkpair">'
-    + view('plan','from above','the eraser follows a figure-eight','Top view: the follower starts in the center, picks up the eraser on the left, traces figure-eights, and puts it back on the left.')
+    + view('plan','from above','the eraser follows a figure-eight','Top view: the follower picks up the eraser just above the center of the figure-eight, sweeps left first, and puts it back.')
     + view('front','from the front','the follower sweeps back and forth','Front view of the same figure-eight as the follower sweeps from side to side.')
     + '</div><button type="button" class="calplay" data-wbplay>Play</button></figure>';
 }
-const GUIDE_ANIMATIONS = new WeakMap(), GUIDE_DURATION_MS = 10800, GUIDE_LIMIT_MS = 30000;
+const GUIDE_ANIMATIONS = new WeakMap(), GUIDE_DURATION_MS = 10800, WB_GUIDE_DURATION_MS = 13500, GUIDE_LIMIT_MS = 30000;
+function guideDuration(fig){ return fig.hasAttribute('data-whiteboard-guide')?WB_GUIDE_DURATION_MS:GUIDE_DURATION_MS; }
 function paintGuideFrame(fig,elapsed){
   const plan=fig.querySelector('[data-markbody="plan"]'), front=fig.querySelector('[data-markbody="front"]');
-  const t=elapsed/GUIDE_DURATION_MS;
+  const t=elapsed/guideDuration(fig);
   if(fig.hasAttribute('data-whiteboard-guide')){
     const s=whiteboardMarksState(t);
     plan.innerHTML=whiteboardMarksSvg('plan',s);
@@ -2673,7 +2678,8 @@ function runGuideAnimation(fig){
     btn.textContent='Resume';
     return;
   }
-  if(state.elapsed>=GUIDE_DURATION_MS){ state.elapsed=0; paintGuideFrame(fig,0); }
+  const duration=guideDuration(fig);
+  if(state.elapsed>=duration){ state.elapsed=0; paintGuideFrame(fig,0); }
   if(state.timer===null) state.timer=setTimeout(()=>{ if(fig.isConnected) resetGuideAnimation(fig); },GUIDE_LIMIT_MS);
   const base=state.elapsed;
   let start=null;
@@ -2684,9 +2690,9 @@ function runGuideAnimation(fig){
   const frame=now=>{
     if(!fig.isConnected || !state.running) return;
     if(start===null) start=now;
-    state.elapsed=Math.min(GUIDE_DURATION_MS,base+now-start);
+    state.elapsed=Math.min(duration,base+now-start);
     paintGuideFrame(fig,state.elapsed);
-    if(state.elapsed<GUIDE_DURATION_MS){ state.raf=requestAnimationFrame(frame); return; }
+    if(state.elapsed<duration){ state.raf=requestAnimationFrame(frame); return; }
     endGuideAnimation(fig,state);
     paintGuideFrame(fig,0);
     btn.textContent='Replay';
