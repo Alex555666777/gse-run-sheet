@@ -632,6 +632,16 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 .fm-replay-confirm { display:flex; align-items:center; gap:8px; margin:4px 0 22px; cursor:pointer; }
 .fm-replay-confirm input { accent-color:var(--sc); width:16px; height:16px; }
 .fm-replay-body .cmd-head { flex-wrap:wrap; }
+.fm-replay-part { margin:20px 0 26px; }
+.fm-replay-part + .fm-replay-part { border-top:1px solid var(--line, #35443b); padding-top:20px; }
+.fm-replay-part h2 { font-size:1.12rem; margin:0 0 7px; }
+.fm-replay-part > p { margin:0 0 14px; line-height:1.5; }
+.fm-replay-pose { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:8px; margin:0 0 16px; }
+.fm-replay-pose > div { padding:9px 11px; border:1px solid var(--line, #35443b); border-radius:8px; }
+.fm-replay-pose dt { font-size:.78rem; opacity:.8; }
+.fm-replay-pose dd { margin:2px 0 0; font-variant-numeric:tabular-nums; font-weight:700; }
+.fm-replay-locked { margin-top:0; }
+
 </style>
 </head>
 <body>
@@ -2708,16 +2718,32 @@ function fmReplayChoices(){
     + '<button type="button" data-fm-replay-mode="policy" aria-pressed="' + !fmBenchReplayMode + '"><strong>Run the policy</strong><span>Let the trained model choose each movement.</span></button>'
     + '<button type="button" data-fm-replay-mode="replay" aria-pressed="' + fmBenchReplayMode + '"><strong>Replay prior policy</strong><span>Repeat the recorded Bench 5 movement without the model.</span></button></div>';
 }
+function fmReplayCard(part, title, look){
+  return '<div class="cmd"><div class="cmd-head"><b>' + title + '</b>'
+    + auxTerminal('fm-replay-cmd',part) + '</div>'
+    + '<details class="fm-command-reveal"><summary><span>Show command</span><span>Hide command</span></summary>'
+    + '<pre>' + esc(fmReplayCommand(part)) + '</pre></details>' + lookHtml(look, 0) + '</div>';
+}
 function fmReplayBody(){
-  const check = '<div class="cmd"><div class="cmd-head"><b>Check starting pose · no motion</b>'
-    + auxTerminal('fm-replay-cmd','check') + '</div>' + lookHtml('CHECK OK', 0) + '</div>';
-  const play = '<div class="cmd"><div class="cmd-head"><b>Play the saved movement once</b>'
-    + (fmBenchReplayPassed ? auxTerminal('fm-replay-cmd','play') : '<span class="cmdmach">Complete the start check first</span>')
-    + '</div>' + lookHtml('REPLAY COMPLETE. Confirm the eraser was put back and the arm returned to REST.', 1) + '</div>';
-  return '<div class="step-body fm-replay-body"><div class="fm-replay-cards"><p class="takenote">Bench 5 only. Replays the December 10 trace from this Mac. It does not use the camera or count as an autonomous policy run.</p>'
-    + '<ol class="what doit"><li>Set the arm to its recorded REST pose. Put the board and eraser in their recorded positions. Run the check below.</li></ol>' + check
-    + '<label class="fm-replay-confirm"><input type="checkbox" data-fm-replay-confirm' + (fmBenchReplayPassed ? ' checked' : '') + '> Terminal showed CHECK OK</label>'
-    + '<ol class="what doit" start="2"><li>Clear the work area. Run the replay command and type <code>REPLAY BENCH 5</code> only when the station is ready. The command checks the starting pose again before moving.</li></ol>' + play + '</div></div>';
+  const joints = [
+    ['Shoulder pan','+1.7°'],['Shoulder lift','+0.7°'],['Elbow flex','−3.2°'],
+    ['Wrist flex','73.1°'],['Wrist roll','+3.1°'],['Gripper','7.2']
+  ];
+  const pose = '<dl class="fm-replay-pose" aria-label="Recorded start targets">'
+    + joints.map(([label,value])=>'<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>';
+  const check = fmReplayCard('check','Check starting pose · no motion','CHECK OK. If the check stops, Terminal lists current and recorded values.');
+  const play = fmBenchReplayPassed ? fmReplayCard('play','Play the saved movement once',
+    'REPLAY COMPLETE. Confirm the eraser was put back and the arm returned to REST.')
+    : '<p class="takenote fm-replay-locked">The replay command appears after you confirm CHECK OK in part 1.</p>';
+  return '<div class="step-body fm-replay-body"><div class="fm-replay-cards">'
+    + '<p class="takenote">Bench 5 only. Replays the December 10 trace from this Mac. It does not use the camera or count as an autonomous policy run.</p>'
+    + '<section class="fm-replay-part" aria-labelledby="fm-pose-title"><h2 id="fm-pose-title">1. Set the starting pose</h2>'
+    + '<p>With follower power off and the arm supported, set the arm to the recorded REST pose. Power on, run the read-only check below, and compare the two columns in Terminal.</p>'
+    + pose + check
+    + '<label class="fm-replay-confirm"><input type="checkbox" data-fm-replay-confirm' + (fmBenchReplayPassed ? ' checked' : '') + '> Terminal showed CHECK OK</label></section>'
+    + '<section class="fm-replay-part" aria-labelledby="fm-play-title"><h2 id="fm-play-title">2. Replay the saved movement</h2>'
+    + (fmBenchReplayPassed ? '<p>Put the board and eraser in their recorded positions, clear the area, then copy and run the replay command. Type <code>REPLAY BENCH 5</code> when the station is ready. The starting pose is checked again before motion.</p>' : '')
+    + play + '</section></div></div>';
 }
 document.addEventListener('click', e => {
   if(PAGE !== 'A26' || !fmReplayAllowed()) return;
