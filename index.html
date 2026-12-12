@@ -310,6 +310,8 @@ ol.doit li::marker{color:var(--faint);font-weight:700;font-size:11.5px;}
 @media(max-width:620px){.jfig.marks .mkpair{grid-template-columns:1fr;}}
 .jfig.marks .jname{margin-bottom:4px;}
 .jfig .mko{fill:var(--g1);}
+[data-whiteboard-guide] .wb-range-left :is(.cl,.cg,.cj){stroke:var(--g7);opacity:.37;}
+[data-whiteboard-guide] .wb-range-right :is(.cl,.cg,.cj){stroke:var(--g4);opacity:.37;}
 
 .calplay{margin-top:8px;font-size:10px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;padding:5px 11px;
   border-radius:8px;border:1.5px solid var(--g1);color:var(--g1);background:var(--sunk);}
@@ -2582,7 +2584,7 @@ function taskGuideStep(s){
 }
 function whiteboardMarksState(t){
   const a=t*3*2*Math.PI;
-  const dx=47*Math.sin(a), dy=79-21*Math.sin(2*a);
+  const dx=51.7*Math.sin(a), dy=79-21*Math.sin(2*a);
   const r=Math.hypot(dx,dy/PLAN_SQUASH);
   const pan=Math.asin(dx/r/PLAN_GAIN)*180/Math.PI;
   return {p:pan,x:BASE_X+(SIDE_X-BASE_X)*r/PLAN_R,y:GRAB_Y,g:5,hold:true};
@@ -2592,19 +2594,26 @@ const WHITEBOARD_MARKS_GUIDE=Array.from({length:65},(_,i)=>{
   const p=planPos(s.p,s.x-BASE_X);
   return (i?'L':'M')+p.map(n=>n.toFixed(1)).join(' ');
 }).join('')+'Z';
+function wbRangeArm(mode,s,cls){
+  return mode==='plan' ? planArm(s.p,s.g,cls,s.x,s.y)
+    : frontArm(armIK(s.x,s.y),s.p,s.g,cls);
+}
+const WHITEBOARD_RANGE=Object.fromEntries(['plan','front'].map(mode=>[
+  mode, wbRangeArm(mode,whiteboardMarksState(1/4),'ghost wb-range-left')
+    + wbRangeArm(mode,whiteboardMarksState(1/12),'ghost wb-range-right')
+]));
 function whiteboardMarksSvg(mode,s){
   const isPlan=mode==='plan', reach=(s.x-BASE_X)/(SIDE_X-BASE_X);
   const pad=isPlan ? planPos(s.p,PLAN_R*reach)
-    : [BASE_X+(frontX(s.p)-BASE_X)*reach,TABLE_Y-5];
-  const arm=isPlan ? planArm(s.p,s.g,'',s.x,s.y)
-    : frontArm(armIK(s.x,s.y),s.p,s.g,'');
+    : [BASE_X+(frontX(s.p)-BASE_X)*reach,TABLE_Y-7];
   const guide=isPlan ? '<path class="mkc" d="'+WHITEBOARD_MARKS_GUIDE+'"/>' : '';
+  const clothHeight=isPlan?23:12;
+  const apron='<rect x="'+(pad[0]-20).toFixed(1)+'" y="'+(pad[1]-clothHeight/2).toFixed(1)
+    + '" width="40" height="'+clothHeight+'" rx="4" class="mko" stroke="var(--panel)" stroke-width="1.2"/>';
   return '<line x1="96" y1="'+TABLE_Y+'" x2="324" y2="'+TABLE_Y+'" class="ct"/>'
-    + guide
+    + guide + WHITEBOARD_RANGE[mode]
     + '<rect x="'+(BASE_X-34)+'" y="'+BASE_Y+'" width="68" height="16" rx="5" class="cb"/>'
-    + arm
-    + '<rect x="'+(pad[0]-8).toFixed(1)+'" y="'+(pad[1]-(isPlan?5:4)).toFixed(1)
-    + '" width="16" height="'+(isPlan?10:8)+'" rx="2.5" class="mko"/>';
+    + apron + wbRangeArm(mode,s,'');
 }
 function whiteboardFig(){
   const s=whiteboardMarksState(0);
@@ -2616,23 +2625,41 @@ function whiteboardFig(){
     + view('front','from the front','the follower sweeps back and forth','Front view of the same figure-eight as the follower sweeps from side to side.')
     + '</div><button type="button" class="calplay" data-wbplay>Play</button></figure>';
 }
+const WB_ANIMATIONS = new WeakMap(), WB_DURATION_MS = 10800;
 function runWhiteboardAnim(fig){
-  if(!fig || fig.dataset.running==='1') return;
+  if(!fig) return;
   const plan=fig.querySelector('[data-markbody="plan"]'), front=fig.querySelector('[data-markbody="front"]');
   const btn=fig.querySelector('[data-wbplay]');
   if(!plan || !front || !btn) return;
-  fig.dataset.running='1'; btn.disabled=true;
-  let start=null;
-  const frame=now=>{
-    if(!fig.isConnected) return;
-    if(start===null) start=now;
-    const t=Math.min(1,(now-start)/10800),s=whiteboardMarksState(t);
+  let state=WB_ANIMATIONS.get(fig);
+  if(!state){ state={elapsed:0,raf:0,running:false}; WB_ANIMATIONS.set(fig,state); }
+  if(state.running){
+    cancelAnimationFrame(state.raf);
+    state.running=false;
+    fig.dataset.running='0';
+    btn.textContent='Resume';
+    return;
+  }
+  const paint=elapsed=>{
+    const s=whiteboardMarksState(elapsed/WB_DURATION_MS);
     plan.innerHTML=whiteboardMarksSvg('plan',s);
     front.innerHTML=whiteboardMarksSvg('front',s);
-    if(t<1) return requestAnimationFrame(frame);
-    fig.dataset.running='0'; btn.disabled=false; btn.textContent='Replay';
   };
-  requestAnimationFrame(frame);
+  if(state.elapsed>=WB_DURATION_MS){ state.elapsed=0; paint(0); }
+  const base=state.elapsed;
+  let start=null;
+  state.running=true;
+  fig.dataset.running='1';
+  btn.textContent='Pause';
+  const frame=now=>{
+    if(!fig.isConnected || !state.running) return;
+    if(start===null) start=now;
+    state.elapsed=Math.min(WB_DURATION_MS,base+now-start);
+    paint(state.elapsed);
+    if(state.elapsed<WB_DURATION_MS){ state.raf=requestAnimationFrame(frame); return; }
+    state.running=false; fig.dataset.running='0'; btn.textContent='Replay';
+  };
+  state.raf=requestAnimationFrame(frame);
 }
 function figKind(kind){
   if(HF_FIGS[kind]) return '<figure class="hffig">' + HF_FIGS[kind] + '</figure>';
