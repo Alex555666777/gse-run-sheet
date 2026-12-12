@@ -309,6 +309,12 @@ ol.doit li::marker{color:var(--faint);font-weight:700;font-size:11.5px;}
 .jfig.marks .mkpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
 @media(max-width:620px){.jfig.marks .mkpair{grid-template-columns:1fr;}}
 .jfig.marks .jname{margin-bottom:4px;}
+.guide-motion-switch{display:flex;width:fit-content;margin:0 0 8px auto;padding:2px;gap:2px;border:1px solid var(--line2);border-radius:8px;background:var(--sunk);}
+.guide-motion-switch button{appearance:none;border:0;border-radius:5px;padding:5px 8px;background:transparent;color:var(--muted);font:650 11px/1.2 system-ui,sans-serif;}
+.guide-motion-switch button[aria-pressed="true"]{background:color-mix(in srgb,var(--g1) 13%,var(--panel));color:var(--text);}
+.guide-motion-switch button:focus-visible{outline:2px solid var(--g4);outline-offset:1px;}
+.jfig .guide-stop{margin-left:7px;}
+.jfig .guide-stop:disabled{opacity:.5;cursor:default;}
 .jfig .mko{fill:var(--g1);}
 [data-whiteboard-guide] .wb-range-left :is(.cl,.cg,.cj){stroke:var(--g7);opacity:.37;}
 [data-whiteboard-guide] .wb-range-right :is(.cl,.cg,.cj){stroke:var(--g4);opacity:.37;}
@@ -2541,27 +2547,6 @@ function marksFig(){
     + '<g data-markbody="front">' + marksFrontSvg(s) + '</g></svg></div>'
     + '</div><button class="calplay" data-markplay="1">Play</button></figure>';
 }
-function runMarksAnim(){
-  const fig = document.querySelector('.jfig.marks');
-  if(!fig || fig.dataset.running === '1') return;
-  const plan = fig.querySelector('[data-markbody="plan"]');
-  const front = fig.querySelector('[data-markbody="front"]');
-  if(!plan || !front) return;
-  fig.dataset.running = '1';
-  const LEG = 9000;
-  let t0 = null;
-  const frame = now => {
-    if(!fig.isConnected) return;
-    if(t0 === null) t0 = now;
-    const t = Math.min(1, (now - t0) / (LEG * 1.2));
-    const s = marksState(t);
-    plan.innerHTML = marksPlanSvg(s);
-    front.innerHTML = marksFrontSvg(s);
-    if(t < 1) return requestAnimationFrame(frame);
-    fig.dataset.running = '0';
-  };
-  requestAnimationFrame(frame);
-}
 const HF_FIGS = {"hfjoin": "<svg viewBox=\"0 0 520 256\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\"><rect class=\"hw\" x=\"1\" y=\"1\" width=\"518\" height=\"254\" rx=\"12\"/><circle class=\"hd\" cx=\"20\" cy=\"18\" r=\"4\"/><circle class=\"hd\" cx=\"33\" cy=\"18\" r=\"4\"/><circle class=\"hd\" cx=\"46\" cy=\"18\" r=\"4\"/><rect class=\"hu\" x=\"62\" y=\"8\" width=\"442\" height=\"20\" rx=\"10\"/><text class=\"ht hs\" x=\"76\" y=\"22\">huggingface.co/join</text><line class=\"hl\" x1=\"1\" y1=\"36\" x2=\"519\" y2=\"36\"/><rect class=\"hp2\" x=\"24\" y=\"52\" width=\"224\" height=\"186\" rx=\"10\"/><text class=\"ht hs hm\" x=\"40\" y=\"78\">Step 1</text><text class=\"ht hbig\" x=\"40\" y=\"96\">Join</text><text class=\"ht hs hm\" x=\"40\" y=\"122\">Email</text><rect class=\"hf\" x=\"40\" y=\"128\" width=\"192\" height=\"24\" rx=\"6\"/><text class=\"ht hs\" x=\"50\" y=\"144\">you@example.com</text><text class=\"ht hs hm\" x=\"40\" y=\"164\">Password</text><rect class=\"hf\" x=\"40\" y=\"170\" width=\"192\" height=\"24\" rx=\"6\"/><text class=\"ht hs\" x=\"50\" y=\"186\">••••••••</text><rect class=\"hb hi\" x=\"40\" y=\"206\" width=\"192\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"136\" y=\"223\" text-anchor=\"middle\">Next</text><circle class=\"hn\" cx=\"244\" cy=\"219\" r=\"10\"/><text class=\"hnt\" x=\"244\" y=\"223\" text-anchor=\"middle\">1</text><path class=\"harr\" d=\"M254 142 L266 142\"/><rect class=\"hp2\" x=\"272\" y=\"52\" width=\"224\" height=\"186\" rx=\"10\"/><text class=\"ht hs hm\" x=\"288\" y=\"78\">Step 2</text><text class=\"ht hbig\" x=\"288\" y=\"96\">Your profile</text><text class=\"ht hs hm\" x=\"288\" y=\"122\">Username</text><rect class=\"hf\" x=\"288\" y=\"128\" width=\"192\" height=\"24\" rx=\"6\"/><text class=\"ht hs\" x=\"298\" y=\"144\">your-name</text><rect class=\"hf hi\" x=\"288\" y=\"170\" width=\"14\" height=\"14\" rx=\"3\"/><path class=\"hck\" d=\"M291 177 l3 3 l6 -7\"/><text class=\"ht hs\" x=\"308\" y=\"182\">I agree to the terms</text><rect class=\"hb hi\" x=\"288\" y=\"206\" width=\"192\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"384\" y=\"223\" text-anchor=\"middle\">Create account</text><circle class=\"hn\" cx=\"492\" cy=\"219\" r=\"10\"/><text class=\"hnt\" x=\"492\" y=\"223\" text-anchor=\"middle\">2</text></svg>", "hfmail": "<svg viewBox=\"0 0 520 210\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\"><rect class=\"hw\" x=\"1\" y=\"1\" width=\"518\" height=\"208\" rx=\"12\"/><circle class=\"hd\" cx=\"20\" cy=\"18\" r=\"4\"/><circle class=\"hd\" cx=\"33\" cy=\"18\" r=\"4\"/><circle class=\"hd\" cx=\"46\" cy=\"18\" r=\"4\"/><rect class=\"hu\" x=\"62\" y=\"8\" width=\"442\" height=\"20\" rx=\"10\"/><text class=\"ht hs\" x=\"76\" y=\"22\">Mail</text><line class=\"hl\" x1=\"1\" y1=\"36\" x2=\"519\" y2=\"36\"/><rect class=\"hz\" x=\"24\" y=\"54\" width=\"110\" height=\"10\" rx=\"4\"/><rect class=\"hz\" x=\"24\" y=\"74\" width=\"160\" height=\"8\" rx=\"4\"/><rect class=\"hz\" x=\"24\" y=\"90\" width=\"130\" height=\"8\" rx=\"4\"/><line class=\"hl\" x1=\"200\" y1=\"46\" x2=\"200\" y2=\"200\"/><rect class=\"hsel\" x=\"16\" y=\"48\" width=\"178\" height=\"56\" rx=\"8\"/><text class=\"ht hs hm\" x=\"216\" y=\"66\">From: Hugging Face</text><text class=\"ht hbig\" x=\"216\" y=\"88\">Confirm your email</text><rect class=\"hz\" x=\"216\" y=\"102\" width=\"250\" height=\"8\" rx=\"4\"/><rect class=\"hz\" x=\"216\" y=\"116\" width=\"210\" height=\"8\" rx=\"4\"/><rect class=\"hb hi\" x=\"216\" y=\"138\" width=\"170\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"301\" y=\"155\" text-anchor=\"middle\">Confirm email</text><circle class=\"hn\" cx=\"398\" cy=\"151\" r=\"10\"/><text class=\"hnt\" x=\"398\" y=\"155\" text-anchor=\"middle\">1</text><text class=\"ht hs hm\" x=\"216\" y=\"188\">Can’t find it? Look in Spam or Promotions.</text></svg>", "hftoken": "<svg viewBox=\"0 0 520 300\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\"><rect class=\"hw\" x=\"1\" y=\"1\" width=\"518\" height=\"298\" rx=\"12\"/><circle class=\"hd\" cx=\"20\" cy=\"18\" r=\"4\"/><circle class=\"hd\" cx=\"33\" cy=\"18\" r=\"4\"/><circle class=\"hd\" cx=\"46\" cy=\"18\" r=\"4\"/><rect class=\"hu\" x=\"62\" y=\"8\" width=\"442\" height=\"20\" rx=\"10\"/><text class=\"ht hs\" x=\"76\" y=\"22\">huggingface.co/settings/tokens/new?preset=write</text><line class=\"hl\" x1=\"1\" y1=\"36\" x2=\"519\" y2=\"36\"/><text class=\"ht hbig\" x=\"24\" y=\"62\">Create new access token</text><text class=\"ht hs hm\" x=\"24\" y=\"86\">Token type</text><rect class=\"hb hp\" x=\"24\" y=\"94\" width=\"100\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"74\" y=\"111\" text-anchor=\"middle\">Fine-grained</text><rect class=\"hb\" x=\"130\" y=\"94\" width=\"60\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"160\" y=\"111\" text-anchor=\"middle\">Read</text><rect class=\"hb\" x=\"196\" y=\"94\" width=\"60\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"226\" y=\"111\" text-anchor=\"middle\">Write</text><text class=\"ht hs hm\" x=\"24\" y=\"136\">Token name</text><rect class=\"hf hi\" x=\"24\" y=\"142\" width=\"300\" height=\"24\" rx=\"6\"/><text class=\"ht hs\" x=\"34\" y=\"158\">followme</text><circle class=\"hn\" cx=\"338\" cy=\"157\" r=\"10\"/><text class=\"hnt\" x=\"338\" y=\"161\" text-anchor=\"middle\">1</text><text class=\"ht hs hm\" x=\"24\" y=\"196\">Preset</text><rect class=\"hb\" x=\"24\" y=\"204\" width=\"78\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"63\" y=\"221\" text-anchor=\"middle\">Read-only</text><rect class=\"hb\" x=\"108\" y=\"204\" width=\"70\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"143\" y=\"221\" text-anchor=\"middle\">Inference</text><rect class=\"hb hp\" x=\"184\" y=\"204\" width=\"56\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"212\" y=\"221\" text-anchor=\"middle\">Write</text><rect class=\"hb\" x=\"246\" y=\"204\" width=\"54\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"273\" y=\"221\" text-anchor=\"middle\">CI/CD</text><rect class=\"hz\" x=\"24\" y=\"242\" width=\"220\" height=\"8\" rx=\"4\"/><rect class=\"hz\" x=\"24\" y=\"256\" width=\"180\" height=\"8\" rx=\"4\"/><rect class=\"hz\" x=\"24\" y=\"270\" width=\"200\" height=\"8\" rx=\"4\"/><text class=\"ht hs hm\" x=\"380\" y=\"230\">Scroll down</text><path class=\"harr\" d=\"M404 238 L404 256\"/><rect class=\"hb hi\" x=\"356\" y=\"262\" width=\"128\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"420\" y=\"279\" text-anchor=\"middle\">Create token</text><circle class=\"hn\" cx=\"496\" cy=\"275\" r=\"10\"/><text class=\"hnt\" x=\"496\" y=\"279\" text-anchor=\"middle\">2</text></svg>", "hfcopy": "<svg viewBox=\"0 0 520 230\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\"><rect class=\"hw\" x=\"1\" y=\"1\" width=\"518\" height=\"228\" rx=\"12\"/><circle class=\"hd\" cx=\"20\" cy=\"18\" r=\"4\"/><circle class=\"hd\" cx=\"33\" cy=\"18\" r=\"4\"/><circle class=\"hd\" cx=\"46\" cy=\"18\" r=\"4\"/><rect class=\"hu\" x=\"62\" y=\"8\" width=\"442\" height=\"20\" rx=\"10\"/><text class=\"ht hs\" x=\"76\" y=\"22\">huggingface.co/settings/tokens</text><line class=\"hl\" x1=\"1\" y1=\"36\" x2=\"519\" y2=\"36\"/><rect class=\"hz\" x=\"24\" y=\"52\" width=\"180\" height=\"10\" rx=\"4\"/><rect class=\"hz\" x=\"24\" y=\"70\" width=\"300\" height=\"8\" rx=\"4\"/><rect class=\"hz\" x=\"24\" y=\"84\" width=\"260\" height=\"8\" rx=\"4\"/><rect class=\"hmod\" x=\"70\" y=\"60\" width=\"380\" height=\"152\" rx=\"12\"/><text class=\"ht hbig\" x=\"90\" y=\"90\">Save your access token</text><text class=\"ht hs hm\" x=\"90\" y=\"112\">You will not see it again after you close this.</text><rect class=\"hf\" x=\"90\" y=\"124\" width=\"250\" height=\"28\" rx=\"6\"/><text class=\"ht hs hmono\" x=\"100\" y=\"143\">hf_AbCdEf123456…</text><rect class=\"hb hi\" x=\"350\" y=\"125\" width=\"80\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"390\" y=\"142\" text-anchor=\"middle\">Copy</text><circle class=\"hn\" cx=\"441\" cy=\"138\" r=\"10\"/><text class=\"hnt\" x=\"441\" y=\"142\" text-anchor=\"middle\">1</text><rect class=\"hb\" x=\"350\" y=\"172\" width=\"80\" height=\"26\" rx=\"7\"/><text class=\"ht hs hbold\" x=\"390\" y=\"189\" text-anchor=\"middle\">Done</text></svg>"};
 function taskGuideStep(s){
   if(!s || s.key !== 'B18') return s;
@@ -2625,14 +2610,46 @@ function whiteboardFig(){
     + view('front','from the front','the follower sweeps back and forth','Front view of the same figure-eight as the follower sweeps from side to side.')
     + '</div><button type="button" class="calplay" data-wbplay>Play</button></figure>';
 }
-const WB_ANIMATIONS = new WeakMap(), WB_DURATION_MS = 10800;
-function runWhiteboardAnim(fig){
-  if(!fig) return;
+const GUIDE_ANIMATIONS = new WeakMap(), GUIDE_DURATION_MS = 10800, GUIDE_LIMIT_MS = 30000;
+function paintGuideFrame(fig,elapsed){
   const plan=fig.querySelector('[data-markbody="plan"]'), front=fig.querySelector('[data-markbody="front"]');
-  const btn=fig.querySelector('[data-wbplay]');
-  if(!plan || !front || !btn) return;
-  let state=WB_ANIMATIONS.get(fig);
-  if(!state){ state={elapsed:0,raf:0,running:false}; WB_ANIMATIONS.set(fig,state); }
+  const t=elapsed/GUIDE_DURATION_MS;
+  if(fig.hasAttribute('data-whiteboard-guide')){
+    const s=whiteboardMarksState(t);
+    plan.innerHTML=whiteboardMarksSvg('plan',s);
+    front.innerHTML=whiteboardMarksSvg('front',s);
+  }else{
+    const s=marksState(t);
+    plan.innerHTML=marksPlanSvg(s);
+    front.innerHTML=marksFrontSvg(s);
+  }
+}
+function endGuideAnimation(fig,state){
+  if(!state) return;
+  cancelAnimationFrame(state.raf);
+  clearTimeout(state.timer);
+  state.timer=null;
+  state.running=false;
+  fig.dataset.running='0';
+}
+function resetGuideAnimation(fig){
+  const state=GUIDE_ANIMATIONS.get(fig);
+  if(!state) return;
+  const btn=fig.querySelector('[data-wbplay],[data-markplay]'),stop=fig.querySelector('[data-guide-stop]');
+  const hadFocus=document.activeElement===stop;
+  endGuideAnimation(fig,state);
+  state.elapsed=0;
+  paintGuideFrame(fig,0);
+  btn.textContent='Play';
+  stop.disabled=true;
+  if(hadFocus) btn.focus({preventScroll:true});
+}
+function runGuideAnimation(fig){
+  if(!fig) return;
+  const btn=fig.querySelector('[data-wbplay],[data-markplay]'),stop=fig.querySelector('[data-guide-stop]');
+  if(!btn||!stop) return;
+  let state=GUIDE_ANIMATIONS.get(fig);
+  if(!state){ state={elapsed:0,raf:0,timer:null,running:false}; GUIDE_ANIMATIONS.set(fig,state); }
   if(state.running){
     cancelAnimationFrame(state.raf);
     state.running=false;
@@ -2640,31 +2657,40 @@ function runWhiteboardAnim(fig){
     btn.textContent='Resume';
     return;
   }
-  const paint=elapsed=>{
-    const s=whiteboardMarksState(elapsed/WB_DURATION_MS);
-    plan.innerHTML=whiteboardMarksSvg('plan',s);
-    front.innerHTML=whiteboardMarksSvg('front',s);
-  };
-  if(state.elapsed>=WB_DURATION_MS){ state.elapsed=0; paint(0); }
+  if(state.elapsed>=GUIDE_DURATION_MS){ state.elapsed=0; paintGuideFrame(fig,0); }
+  if(state.timer===null) state.timer=setTimeout(()=>{ if(fig.isConnected) resetGuideAnimation(fig); },GUIDE_LIMIT_MS);
   const base=state.elapsed;
   let start=null;
   state.running=true;
   fig.dataset.running='1';
   btn.textContent='Pause';
+  stop.disabled=false;
   const frame=now=>{
     if(!fig.isConnected || !state.running) return;
     if(start===null) start=now;
-    state.elapsed=Math.min(WB_DURATION_MS,base+now-start);
-    paint(state.elapsed);
-    if(state.elapsed<WB_DURATION_MS){ state.raf=requestAnimationFrame(frame); return; }
-    state.running=false; fig.dataset.running='0'; btn.textContent='Replay';
+    state.elapsed=Math.min(GUIDE_DURATION_MS,base+now-start);
+    paintGuideFrame(fig,state.elapsed);
+    if(state.elapsed<GUIDE_DURATION_MS){ state.raf=requestAnimationFrame(frame); return; }
+    endGuideAnimation(fig,state);
+    paintGuideFrame(fig,0);
+    btn.textContent='Replay';
   };
   state.raf=requestAnimationFrame(frame);
 }
+function motionPreviewBody(kind){
+  const diagram=kind==='whiteboard'?whiteboardFig():marksFig();
+  const header='<div class="guide-motion-switch" role="group" aria-label="Motion preview">'
+    + [['whiteboard','Whiteboard'],['marks','A/B']].map(([id,label])=>
+      '<button type="button" data-preview-motion="'+id+'" aria-pressed="'+(id===kind)+'">'+label+'</button>').join('')
+    + '</div>';
+  const at=diagram.indexOf('>')+1;
+  const stop='<button type="button" class="calplay guide-stop" data-guide-stop disabled>Stop</button>';
+  return diagram.slice(0,at)+header+diagram.slice(at,-'</figure>'.length)+stop+'</figure>';
+}
 function figKind(kind){
   if(HF_FIGS[kind]) return '<figure class="hffig">' + HF_FIGS[kind] + '</figure>';
-  if(kind === 'whiteboard') return whiteboardFig();
-  return kind === 'marks' ? marksFig() : calibFig();
+  if(kind==='whiteboard'||kind==='marks') return '<div data-guide-motion>'+motionPreviewBody(kind)+'</div>';
+  return calibFig();
 }
 
 function chooseHtml(){
@@ -3273,10 +3299,20 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-calplay]');
   if(b) runCalAnim(b.closest('[data-caljoint]'));
-  const m = e.target.closest && e.target.closest('[data-markplay]');
-  if(m) runMarksAnim();
-  const w = e.target.closest && e.target.closest('[data-wbplay]');
-  if(w) runWhiteboardAnim(w.closest('[data-whiteboard-guide]'));
+  const choice=e.target.closest && e.target.closest('[data-preview-motion]');
+  if(choice){
+    const root=choice.closest('[data-guide-motion]'), kind=choice.dataset.previewMotion;
+    if(!root || choice.getAttribute('aria-pressed')==='true') return;
+    const previous=GUIDE_ANIMATIONS.get(choice.closest('figure'));
+    endGuideAnimation(choice.closest('figure'),previous);
+    root.innerHTML=motionPreviewBody(kind);
+    root.querySelector('[data-preview-motion="'+kind+'"]')?.focus({preventScroll:true});
+    return;
+  }
+  const stop=e.target.closest && e.target.closest('[data-guide-stop]');
+  if(stop){ resetGuideAnimation(stop.closest('figure')); return; }
+  const play=e.target.closest && e.target.closest('[data-markplay],[data-wbplay]');
+  if(play) runGuideAnimation(play.closest('figure'));
 });
 function rerenderKeep(){
   const keep = window.scrollY; render(); window.scrollTo(0, keep);
