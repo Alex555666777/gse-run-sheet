@@ -2565,7 +2565,11 @@ const HF_FIGS = {"hfjoin": "<svg viewBox=\"0 0 520 256\" xmlns=\"http://www.w3.o
 function taskGuideStep(s){
   if(!s || s.key !== 'B18') return s;
   const task = String(valueOf('TASK') || '').trim();
-  const boardTask = task === TASK_PRESETS.whiteboard.value
+  // The original Whiteboard project was recorded with this old transfer label.
+  // Resolve that exact saved setup for display only; never change its task sentence.
+  const legacyBench5 = FM_ACTIVE_PROJECT.id === '' && valueOf('WSDATE') === '2026-12-04'
+    && task === 'Move the small box from mark A to mark B and back from B to A.';
+  const boardTask = legacyBench5 || task === TASK_PRESETS.whiteboard.value
     || (/\b(?:wipe|wiping|erase|erasing|clean|cleaning)\b/i.test(task)
       && /\b(?:white[\s-]?board|dry[\s-]?erase board)\b/i.test(task));
   if(!boardTask) return s;
