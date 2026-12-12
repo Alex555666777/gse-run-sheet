@@ -587,6 +587,20 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 @media(max-width:700px){.run-outcome{grid-template-columns:1fr}}
 .record-again{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
 .record-again button{padding:7px 12px;font-size:14px;font-weight:650}
+
+.fm-project-bar{max-width:78rem;margin:0 auto;padding:14px clamp(12px,3vw,28px) 0;}
+.fm-project-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.fm-project-label{color:var(--muted);font-weight:700;}
+.fm-project-controls select,.fm-project-btn,#fm-project-name{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:6px 10px;min-height:36px;}
+.fm-project-controls select{max-width:min(100%,21rem);}
+.fm-project-btn:hover{border-color:var(--required);}
+.fm-project-bar small,#fm-project-dialog p{color:var(--muted);margin:5px 0;font-size:.86rem;}
+#fm-project-dialog{margin:auto;width:min(26rem,calc(100% - 32px));padding:20px;border:1px solid var(--line2);border-radius:14px;background:var(--panel);color:var(--text);}
+#fm-project-dialog::backdrop{background:#0009;}
+#fm-project-dialog label,#fm-project-dialog input{display:block;width:100%;}
+#fm-project-dialog input{margin:4px 0 9px;}
+.fm-project-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;}
+#fm-project-msg,#fm-project-error{color:var(--warn);}
 </style>
 </head>
 <body>
@@ -615,6 +629,27 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 </nav>
 
 <div id="main">
+  <section class="fm-project-bar" aria-label="Follow Me projects">
+    <div class="fm-project-controls">
+      <label class="fm-project-label" for="fm-project-open">Open Project</label>
+      <select id="fm-project-open"></select>
+      <button type="button" class="fm-project-btn" id="fm-project-new">New Project</button>
+    </div>
+    <small id="fm-project-msg" role="status" hidden></small>
+  </section>
+  <dialog id="fm-project-dialog" aria-labelledby="fm-project-title">
+    <form id="fm-project-form">
+      <h2 id="fm-project-title">New Project</h2>
+      <p>Starts with empty device settings, dataset, and policy. Your existing projects stay unchanged.</p>
+      <label for="fm-project-name">Project name</label>
+      <input id="fm-project-name" name="projectName" type="text" maxlength="60" autocomplete="off" required autofocus>
+      <p id="fm-project-error" role="alert" hidden></p>
+      <div class="fm-project-actions">
+        <button type="button" class="fm-project-btn" id="fm-project-cancel">Cancel</button>
+        <button type="submit" class="fm-project-btn">Create project</button>
+      </div>
+    </form>
+  </dialog>
   <p id="startupNotice">If the steps do not appear, download this HTML file and open it directly in Chrome or Safari.</p>
   <div id="where" hidden></div>
   <div class="wrap">
@@ -933,8 +968,79 @@ function armTidyBoot(v){
   return String(v || '').trim().replace(/_(leader|follower)$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
+
+const FM_PROJECT_ROOT = 'followme.projects.v1.';
+const FM_PROJECT_PARAM = 'fmProject';
+const FM_PROJECT_TOKEN = /^[a-f0-9]{32}$/;
+const FM_LEGACY_PROJECT = {id: '', name: 'Whiteboard'};
+function fmReadProjects(){
+  const found = [FM_LEGACY_PROJECT];
+  try{
+    for(let i=0; i<localStorage.length; i++){
+      const key = localStorage.key(i);
+      if(!key?.startsWith(FM_PROJECT_ROOT) || !key.endsWith('.meta')) continue;
+      const id = key.slice(FM_PROJECT_ROOT.length, -5);
+      if(!FM_PROJECT_TOKEN.test(id)) continue;
+      try{
+        const name = JSON.parse(localStorage.getItem(key)).name;
+        if(typeof name === 'string' && name.trim() && name.length <= 60) found.push({id,name});
+      }catch{}
+    }
+  }catch{}
+  return [found[0], ...found.slice(1).sort((a,b)=>a.name.localeCompare(b.name))];
+}
+const FM_REQUESTED_PROJECT = new URL(location.href).searchParams.get(FM_PROJECT_PARAM);
+const FM_ACTIVE_PROJECT = fmReadProjects().find(p=>p.id === (FM_REQUESTED_PROJECT || '')) || FM_LEGACY_PROJECT;
+const FM_IS_LEGACY = !FM_ACTIVE_PROJECT.id;
+function fmKey(legacy){
+  if(FM_IS_LEGACY) return legacy;
+  return FM_PROJECT_ROOT + FM_ACTIVE_PROJECT.id + legacy.slice('so101.sheet'.length);
+}
+function fmOpenProject(id){
+  const url = new URL(location.href);
+  if(id) url.searchParams.set(FM_PROJECT_PARAM,id); else url.searchParams.delete(FM_PROJECT_PARAM);
+  location.assign(url.href);
+}
+function fmProjectControls(){
+  const select = document.getElementById('fm-project-open');
+  const notice = document.getElementById('fm-project-msg');
+  const dialog = document.getElementById('fm-project-dialog');
+  const input = document.getElementById('fm-project-name');
+  const error = document.getElementById('fm-project-error');
+  function list(){
+    select.replaceChildren(...fmReadProjects().map(p=>new Option(p.name,p.id)));
+    select.value = FM_ACTIVE_PROJECT.id;
+  }
+  list();
+  if(FM_REQUESTED_PROJECT && FM_IS_LEGACY){
+    notice.textContent = 'Project not saved in this browser. Opened Whiteboard instead.';
+    notice.hidden = false;
+  }else if(!FM_IS_LEGACY){
+    notice.textContent = 'Saved settings are separate. Files on this computer are shared; verify arm IDs and file paths before running commands.';
+    notice.hidden = false;
+  }
+  select.addEventListener('change',()=>{ if(select.value !== FM_ACTIVE_PROJECT.id) fmOpenProject(select.value); });
+  window.addEventListener('storage',e=>{ if(e.key?.startsWith(FM_PROJECT_ROOT) && e.key.endsWith('.meta')) list(); });
+  document.getElementById('fm-project-new').addEventListener('click',()=>{
+    input.value=''; error.hidden=true; dialog.showModal(); input.focus();
+  });
+  document.getElementById('fm-project-cancel').addEventListener('click',()=>dialog.close());
+  document.getElementById('fm-project-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const name = input.value.trim();
+    const fail = message=>{error.textContent=message;error.hidden=false;input.focus();};
+    if(!name) return fail('Enter a project name.');
+    if(fmReadProjects().some(p=>p.name.toLowerCase()===name.toLowerCase())) return fail('A project with that name already exists.');
+    try{
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join('');
+      localStorage.setItem(FM_PROJECT_ROOT + id + '.meta',JSON.stringify({name}));
+      fmOpenProject(id);
+    }catch{fail("Couldn't save the project in this browser. Your existing settings are unchanged.");}
+  });
+}
+
 const V = {};
-FIELDS.forEach(f => V[f.k] = f.val);
+FIELDS.forEach(f => V[f.k] = !FM_IS_LEGACY && ['HOST','USER','PASS','HF'].includes(f.k) ? '' : f.val);
 LATER.forEach(k => V[k] = '');
 V.HOURS = V.HOURS || '';
 V.SMOKE = V.SMOKE || ''; V.DUR = V.DUR || '5';
@@ -948,8 +1054,8 @@ V.TASK_V = '';
 V.ARMS = armTidyBoot(V.ARMS || V.LEADER || '');
 V.LEADER = ''; V.FOLLOWER = '';
 try{
-  const cur = localStorage.getItem('so101.sheet.values');
-  const s = JSON.parse(cur || localStorage.getItem('so101.sheet') || '{}');
+  const cur = localStorage.getItem(fmKey('so101.sheet.values'));
+  const s = JSON.parse(cur || localStorage.getItem(fmKey('so101.sheet')) || '{}');
   const keys = cur ? Object.keys(s) : FIELDS.map(f => f.k);
   keys.forEach(k => { if((k in V || k.indexOf('sup_') === 0 || /^(RECORD_AGAIN|TRAIN_DATA|RUN_OUTCOME|PREVIOUS_DS|TRAIN_TRIM)_(mini|mac_mini|mac_rtx)$/.test(k)) && (cur || s[k])) V[k] = s[k]; });
 }catch(e){}
@@ -966,7 +1072,7 @@ if(V.TASK_V !== '2'){
 // Confirmed settings for this recording bench. Keep any saved user values.
 const bench5Defaults = {ARMS:'bench_5', WSDATE:'2026-12-04', CAM:'0',
   FPORT:'/dev/tty.usbmodem5B7B0166151', EPS_S:'25', RESET_S:'5'};
-if(!V.BENCH5_PREFILLED){
+if(FM_IS_LEGACY && !V.BENCH5_PREFILLED){
   Object.entries(bench5Defaults).forEach(([key, value]) => {
     if(V[key] === '' || V[key] == null) V[key] = value;
   });
@@ -975,7 +1081,7 @@ if(!V.BENCH5_PREFILLED){
   V.RECORD_AGAIN_mac_mini = '1';
   V.PREVIOUS_DS_mac_mini = V.PREVIOUS_DS_mac_mini || 'bench_5_A13_marktest';
 }
-if(!V.LPORT && V.ARMS === 'bench_5') V.LPORT = '/dev/tty.usbmodem5B7B0150051';
+if(FM_IS_LEGACY && !V.LPORT && V.ARMS === 'bench_5') V.LPORT = '/dev/tty.usbmodem5B7B0150051';
 // Shared setup for normal runs and per-mark benchmarks.
 const FOLLOWME_ACT_WARMUP = "from lerobot.scripts.lerobot_rollout import main\nfrom lerobot.policies.act.modeling_act import ACTPolicy\nfrom lerobot.rollout.inference.sync import SyncInferenceEngine\nimport time\nimport torch\n\noriginal_get_action = SyncInferenceEngine.get_action\ndef get_action_with_warmup(engine, observation):\n    if observation is not None and isinstance(engine._policy, ACTPolicy) and not getattr(engine, \"_follow_me_warmed\", False):\n        started = time.perf_counter()\n        try:\n            for _ in range(2):\n                engine.reset()\n                original_get_action(engine, observation)\n                if engine._device.type == \"mps\":\n                    torch.mps.synchronize()\n        finally:\n            engine.reset()\n        engine._follow_me_warmed = True\n        print(\"ACT warmed up before first motor command ({:.2f}s).\".format(time.perf_counter()-started), flush=True)\n    return original_get_action(engine, observation)\n\nSyncInferenceEngine.get_action = get_action_with_warmup\nmain()";
 function applySharedPolicyRollout(cmd){
@@ -1006,23 +1112,23 @@ function applyXfer(){
 }
 applyXfer();
 function savedSetting(key, fallback){
-  try { return localStorage.getItem(key) || fallback; }
+  try { return localStorage.getItem(fmKey(key)) || fallback; }
   catch { return fallback; }
 }
-let route = V.BENCH5_PREFILLED ? (savedSetting('so101.sheet.route', 'mac_mini')) : 'mac_mini';
+let route = !FM_IS_LEGACY || V.BENCH5_PREFILLED ? savedSetting('so101.sheet.route', 'mac_mini') : 'mac_mini';
 if(!ROUTES[route]) route = 'mini';
 let theme = savedSetting('so101.sheet.theme', 'dark');
 let PAGE = savedSetting('so101.sheet.page', 'home');
-try{ localStorage.removeItem('so101.sheet.filter'); localStorage.removeItem('so101.sheet.fold'); }catch(e){}
+try{ localStorage.removeItem(fmKey('so101.sheet.filter')); localStorage.removeItem(fmKey('so101.sheet.fold')); }catch(e){}
 if('scrollRestoration' in history) history.scrollRestoration = 'manual';
 document.documentElement.setAttribute('data-theme', theme);
 
 function save(){
   try{
-    localStorage.setItem('so101.sheet.values', JSON.stringify(V));
-    localStorage.setItem('so101.sheet.route', route);
-    localStorage.setItem('so101.sheet.theme', theme);
-    localStorage.setItem('so101.sheet.page', PAGE);
+    localStorage.setItem(fmKey('so101.sheet.values'), JSON.stringify(V));
+    localStorage.setItem(fmKey('so101.sheet.route'), route);
+    localStorage.setItem(fmKey('so101.sheet.theme'), theme);
+    localStorage.setItem(fmKey('so101.sheet.page'), PAGE);
   }catch(e){}
 }
 
@@ -3058,9 +3164,10 @@ document.addEventListener('click', e => {
   rerenderKeep();
 });
 const savedHistoryStep = history.state?.followMeStep;
-if(!V.BENCH5_PREFILLED){ PAGE = 'A11'; V.BENCH5_PREFILLED = '1'; save(); }
+if(FM_IS_LEGACY && !V.BENCH5_PREFILLED){ PAGE = 'A11'; V.BENCH5_PREFILLED = '1'; save(); }
 else if(savedHistoryStep) PAGE = timingLockedStep(savedHistoryStep.page) ? 'C1' : savedHistoryStep.page;
 render();
+fmProjectControls();
 document.getElementById('startupNotice').hidden = true;
 storeStepHistory(true);
 window.scrollTo({top:0, behavior:'instant'});
