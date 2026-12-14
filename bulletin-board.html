@@ -19,7 +19,8 @@
 <p id="attachmentError" role="alert"></p><div id="filePreview" aria-live="polite"></div></fieldset>
 <p id="formError" role="alert"></p><footer><button type="button" id="cancel">Cancel</button><button id="submit" class="primary" type="submit">Post</button></footer>
 </form></section><p id="boardNotice" class="note" role="status"></p><button id="refresh" class="plain" type="button">Refresh posts</button><div class="filters" id="filters" aria-label="Filter posts"></div><div id="posts"></div><p class="status" id="status" aria-live="polite"></p></section></div></div>
-<p class="foot">Anyone can post. Posts, display names and attachments are public. For removal requests, contact the workshop organizer. Do not post student information or private files.</p>
+<p class="foot">Anyone can post. Posts, display names and attachments are public. For removal requests, contact the workshop organizer. You can remove new posts from the browser that created them. Do not post student information or private files.</p>
+<dialog id="removeDialog" aria-labelledby="removeTitle"><form id="removeForm"><h2 id="removeTitle">Remove your post?</h2><p>The post, its replies and attachments will be removed from the public board.</p><blockquote id="removePreview"></blockquote><p id="removeError" role="alert"></p><footer><button type="button" id="cancelRemove" autofocus>Cancel</button><button class="remove-submit" type="submit">Remove post</button></footer></form></dialog>
 </main>
 
 <script src="./bulletin-board-config.js"></script>
@@ -62,8 +63,33 @@ function el(tag,c,val){const x=document.createElement(tag);if(c)x.className=c;if
 function button(s,f){const x=el('button','',s);x.onclick=f;return x}
 function compose(id,tag=null){if(busy)return;target=id;category=tag;draftId=crypto.randomUUID();q('#postMenu').open=false;q('#form').reset();q('#formError').textContent='';q('#submit').textContent=id===null?'Post':'Reply';q('#filePreview').replaceChildren();q('#attachmentError').textContent='';q('#attachmentFields').hidden=id!==null;q('#docUrl').disabled=id!==null;q('#name').value=displayName;q('#dialogTitle').textContent=id===null?'New post · '+tag:'Reply';q('#editor').hidden=false;q('#editor').scrollIntoView({block:'nearest'});q('#body').focus()}
 const messageResize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{for(const {target} of entries)target.checkOverflow()}):null;
+const ownershipKey=id=>'fm-board-owner-v1:'+id;
+function savedOwner(id){try{return localStorage.getItem(ownershipKey(id))||''}catch{return ''}}
+function prepareOwner(id){
+ const existing=savedOwner(id);if(existing)return existing;
+ try{const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');localStorage.setItem(ownershipKey(id),token);return token}catch{return ''}
+}
+const removeDialog=q('#removeDialog'),removeForm=q('#removeForm');
+let removalId=null,removing=false;
+function confirmRemove(p){removalId=p.id;q('#removePreview').textContent=p.b.slice(0,180);q('#removeError').textContent='';removeDialog.showModal();}
+q('#cancelRemove').onclick=()=>{if(!removing)removeDialog.close()};
+removeForm.onsubmit=async(e)=>{
+ e.preventDefault();if(removing||!removalId)return;
+ const id=removalId,owner=savedOwner(id);if(!owner)return;
+ removing=true;const submit=e.submitter;submit.disabled=true;
+ const body=new FormData();body.set('owner_action','remove');body.set('id',id);body.set('owner_token',owner);
+ q('#removeError').textContent='';
+ try{
+  await requestBoard({method:'POST',body});
+  try{localStorage.removeItem(ownershipKey(id))}catch{}
+  data=data.filter(p=>p.id!==id);expanded.delete(id);if(target===id)q('#editor').hidden=true;
+  removeDialog.close();render();q('#status').textContent='Your post was removed.';
+ }catch(err){q('#removeError').textContent=err.message}
+ finally{removing=false;submit.disabled=false}
+};
 function card(p){
  const a=el('article','pin'), msg=el('p','card-message',p.b);a.dataset.type=p.t;
+ if(savedOwner(p.id)){const remove=button('×',()=>confirmRemove(p));remove.className='card-remove';remove.setAttribute('aria-label','Remove your post');remove.title='Remove your post';a.classList.add('can-remove');a.append(remove);}
  msg.id='message-'+p.id;a.append(el('div','label',p.t),msg);
  let full=false;
  const more=button('More',()=>{full=!full;msg.classList.toggle('is-full',full);more.textContent=full?'Less':'More';more.setAttribute('aria-expanded',String(full));msg.checkOverflow()});
@@ -100,7 +126,7 @@ q('#form').onsubmit=async(e)=>{
   const raw=q('#docUrl').value.trim();
   if(raw&&!webURL(raw)){q('#formError').textContent='Enter a full web address starting with https:// or http://.';return}
   let file;try{file=chooseFile()}catch(e){q('#formError').textContent=e.message;return}
-  fd.set('category',category);fd.set('id',draftId);if(raw)fd.set('link',raw);if(file)fd.set('file',file);
+  fd.set('category',category);fd.set('id',draftId);const owner=prepareOwner(draftId);if(owner)fd.set('owner_token',owner);if(raw)fd.set('link',raw);if(file)fd.set('file',file);
  }else fd.set('reply_to',target);
  busy=true;q('#submit').disabled=true;q('#cancel').disabled=true;
  try{
@@ -149,4 +175,4 @@ button.card-control:hover{background:none;text-decoration:underline}
 .pin .meta{margin-top:7px}
 .meta .author{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .meta button{white-space:nowrap}
-.run-link,.active-tab{padding:8px 12px;color:var(--text);text-decoration:none}.run-link:hover{text-decoration:underline}.active-tab{color:var(--required)}#formError:not(:empty){color:#ef9aad}#refresh{margin:8px 0;font-size:13px}</style><style>.fm-screen-switch{position:relative;line-height:1.25}.fm-screen-switch summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;white-space:nowrap}.fm-screen-switch summary::-webkit-details-marker{display:none}.fm-screen-switch summary::after{content:"";width:6px;height:6px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-top:-3px}.fm-screen-switch[open] summary::after{transform:rotate(225deg);margin-top:3px}.fm-screen-switch-menu{position:absolute;top:calc(100% + 7px);left:0;z-index:35;min-width:152px;display:grid;gap:2px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 8px 22px #0005}.fm-screen-switch-menu a,.fm-screen-switch-menu span{display:block;padding:7px 8px;border-radius:5px;text-decoration:none;color:var(--text);font:600 13px/1.25 Inter,system-ui,sans-serif;white-space:nowrap}.fm-screen-switch-menu a:hover{background:var(--hover,#1c241a)}.fm-screen-switch-menu [aria-current=page]{color:var(--required)}.fm-screen-switch a:focus-visible,.fm-screen-switch summary:focus-visible{outline:2px solid var(--required);outline-offset:2px}.fm-board-top{max-width:1040px;margin:0 auto 17px}.fm-board-top .brand{display:flex;align-items:center;gap:10px;margin:0}.fm-board-top .mark{width:33px;height:33px;border-radius:10px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#78d96c,#4fcbb3);color:#071007}.fm-board-top .mark svg{width:19px;height:19px}.fm-board-top .kicker{font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:900;color:var(--muted)}.fm-board-top .brand-title{font-size:18px;font-weight:900;letter-spacing:-.02em;margin-top:2px}.fm-board-top .fm-screen-switch-menu a:hover{text-decoration:none}</style></html>
+.run-link,.active-tab{padding:8px 12px;color:var(--text);text-decoration:none}.run-link:hover{text-decoration:underline}.active-tab{color:var(--required)}#formError:not(:empty){color:#ef9aad}#refresh{margin:8px 0;font-size:13px}</style><style>.fm-screen-switch{position:relative;line-height:1.25}.fm-screen-switch summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;white-space:nowrap}.fm-screen-switch summary::-webkit-details-marker{display:none}.fm-screen-switch summary::after{content:"";width:6px;height:6px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-top:-3px}.fm-screen-switch[open] summary::after{transform:rotate(225deg);margin-top:3px}.fm-screen-switch-menu{position:absolute;top:calc(100% + 7px);left:0;z-index:35;min-width:152px;display:grid;gap:2px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 8px 22px #0005}.fm-screen-switch-menu a,.fm-screen-switch-menu span{display:block;padding:7px 8px;border-radius:5px;text-decoration:none;color:var(--text);font:600 13px/1.25 Inter,system-ui,sans-serif;white-space:nowrap}.fm-screen-switch-menu a:hover{background:var(--hover,#1c241a)}.fm-screen-switch-menu [aria-current=page]{color:var(--required)}.fm-screen-switch a:focus-visible,.fm-screen-switch summary:focus-visible{outline:2px solid var(--required);outline-offset:2px}.fm-board-top{max-width:1040px;margin:0 auto 17px}.fm-board-top .brand{display:flex;align-items:center;gap:10px;margin:0}.fm-board-top .mark{width:33px;height:33px;border-radius:10px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,#78d96c,#4fcbb3);color:#071007}.fm-board-top .mark svg{width:19px;height:19px}.fm-board-top .kicker{font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:900;color:var(--muted)}.fm-board-top .brand-title{font-size:18px;font-weight:900;letter-spacing:-.02em;margin-top:2px}.fm-board-top .fm-screen-switch-menu a:hover{text-decoration:none}</style><style>.pin.can-remove{position:relative}.pin.can-remove>.label{padding-right:34px}.card-remove{position:absolute;right:9px;top:8px;min-width:30px;min-height:30px;padding:0;color:var(--muted);background:transparent;font-size:1.3rem;line-height:1}.card-remove:hover,.card-remove:focus-visible{color:var(--text);border-color:var(--muted)}#removeDialog{width:min(calc(100% - 32px),420px);max-width:420px;padding:22px;background:var(--panel,#131814);color:var(--text);border:1px solid var(--line,#354138);border-radius:14px}#removeDialog::backdrop{background:#0009}#removeDialog h2{margin:0 0 12px}#removeDialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}#removeDialog blockquote{margin:12px 0;padding:10px 12px;border-inline-start:2px solid var(--line,#354138);overflow-wrap:anywhere}#removeError:not(:empty){color:#ef9aad}.remove-submit{color:#ffd8dd;border-color:#94535f}</style></html>
