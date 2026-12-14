@@ -1,15 +1,8 @@
-// This is the only public entry point. Keep the service-role key and posting code off GitHub Pages.
+// This is the only public entry point. Keep the service-role key off GitHub Pages.
 const categories = ['Idea','Question','Comment','Let’s collaborate'];
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const env = (name) => Deno.env.get(name) || '';
 const cap = 10_000_000;
-const encode = new TextEncoder();
-const sha = (str) => crypto.subtle.digest('SHA-256', encode.encode(str)).then(x=>new Uint8Array(x));
-async function codeMatches(given, expected) {
- if(expected.length<16||given.length>120)return false;
- const [a,b]=await Promise.all([sha(given),sha(expected)]);
- return a.reduce((diff,v,i)=>diff|(v^b[i]),0)===0;
-}
 function linkOf(raw) {
  if(!raw)return null;
  if(raw.length>1500)throw new Error('Use a shorter web address.');
@@ -36,7 +29,7 @@ export async function handle(req) {
  const json=(v,status=200)=>Response.json(v,{status,headers:cors});
  if(origin&&!allowed.includes(origin))return json({error:'Origin not allowed.'},403);
  if(req.method==='OPTIONS'){
-  cors.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');cors.set('Access-Control-Allow-Headers','content-type,x-workshop-code');
+  cors.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');cors.set('Access-Control-Allow-Headers','content-type');
   return new Response(null,{status:204,headers:cors});
  }
  const base=env('SUPABASE_URL'), key=env('SUPABASE_SERVICE_ROLE_KEY');
@@ -66,7 +59,7 @@ export async function handle(req) {
   return json({posts});
  }
  if(req.method!=='POST')return json({error:'Method not allowed.'},405);
- if(!await codeMatches(req.headers.get('x-workshop-code')||'',env('BOARD_POST_CODE')))return json({error:'Enter the workshop posting code.'},403);
+ if(env('BOARD_PUBLIC_WRITES')!=='enabled')return json({error:'Posting is temporarily unavailable.'},503);
  let body;try{body=await readForm(req)}catch(e){return json({error:e.message},400)}
  const field=(key)=>typeof body.get(key)==='string'?body.get(key).trim():'';
  const author=field('author'),message=field('message'),category=field('category'),postId=field('reply_to'),id=field('id');
@@ -93,6 +86,7 @@ export async function handle(req) {
  if(prior)return json({ok:true},200);
  if(!await rate('posts',40)||bytes&&!await rate('uploads',12))return json({error:'Posting limit reached. Try again later.'},429);
  if(bytes){
+  if(!await dbJson('rpc/fm_board_reserve_upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_bytes:bytes.byteLength})}))return json({error:'The board’s attachment storage is full. You can still post without an attachment.'},429);
   const uploaded=await request(object+id,{method:'POST',headers:{'Content-Type':type,'x-upsert':'false'},body:bytes});
   if(!uploaded.ok)throw new Error('upload');
  }
