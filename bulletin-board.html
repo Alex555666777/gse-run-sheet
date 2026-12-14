@@ -12,16 +12,16 @@
 <div class="attachment-slots"><label>Upload JPEG or PDF <input id="attachmentFile" type="file" accept="image/jpeg,application/pdf,.jpg,.jpeg,.pdf"></label>
 <label>Google Doc or web page URL <input id="docUrl" type="url" placeholder="https://example.com"></label></div>
 <p id="attachmentError" role="alert"></p><div id="filePreview" aria-live="polite"></div></fieldset>
-<label>Workshop posting code <input id="code" type="password" maxlength="120" autocomplete="off" required></label><p id="formError" role="alert"></p><footer><button type="button" id="cancel">Cancel</button><button id="submit" class="primary" type="submit">Post</button></footer>
+<p id="formError" role="alert"></p><footer><button type="button" id="cancel">Cancel</button><button id="submit" class="primary" type="submit">Post</button></footer>
 </form></section><p id="boardNotice" class="note" role="status"></p><button id="refresh" class="plain" type="button">Refresh posts</button><div class="filters" id="filters" aria-label="Filter posts"></div><div id="posts"></div><p class="status" id="status" aria-live="polite"></p></section></div></div>
-<p class="foot">Posts, display names and attachments are public. For removal requests, contact the workshop organizer. Do not post student information or private files.</p>
+<p class="foot">Anyone can post. Posts, display names and attachments are public. For removal requests, contact the workshop organizer. Do not post student information or private files.</p>
 </main>
 
 <script src="./bulletin-board-config.js"></script>
 <script>
 const q=(s)=>document.querySelector(s), tags=['Idea','Question','Comment','Let’s collaborate'];
 const endpoint=globalThis.FOLLOW_ME_BOARD_API;
-let data=[],filter='All',target=null,category=null,displayName='',savedCode='',draftId=null,busy=false;
+let data=[],filter='All',target=null,category=null,displayName='',draftId=null,busy=false;
 const expanded=new Set();
 function webURL(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u:null}catch{return null}}
 function fileUrl(id){const u=new URL(endpoint);u.searchParams.set('file',id);return u.href}
@@ -48,7 +48,7 @@ async function loadBoard(){
 
 function el(tag,c,val){const x=document.createElement(tag);if(c)x.className=c;if(val)x.textContent=val;return x}
 function button(s,f){const x=el('button','',s);x.onclick=f;return x}
-function compose(id,tag=null){if(busy)return;target=id;category=tag;draftId=crypto.randomUUID();q('#postMenu').open=false;q('#form').reset();q('#formError').textContent='';q('#code').value=savedCode;q('#submit').textContent=id===null?'Post':'Reply';q('#filePreview').replaceChildren();q('#attachmentError').textContent='';q('#attachmentFields').hidden=id!==null;q('#docUrl').disabled=id!==null;q('#name').value=displayName;q('#dialogTitle').textContent=id===null?'New post · '+tag:'Reply';q('#editor').hidden=false;q('#editor').scrollIntoView({block:'nearest'});q('#body').focus()}
+function compose(id,tag=null){if(busy)return;target=id;category=tag;draftId=crypto.randomUUID();q('#postMenu').open=false;q('#form').reset();q('#formError').textContent='';q('#submit').textContent=id===null?'Post':'Reply';q('#filePreview').replaceChildren();q('#attachmentError').textContent='';q('#attachmentFields').hidden=id!==null;q('#docUrl').disabled=id!==null;q('#name').value=displayName;q('#dialogTitle').textContent=id===null?'New post · '+tag:'Reply';q('#editor').hidden=false;q('#editor').scrollIntoView({block:'nearest'});q('#body').focus()}
 const messageResize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{for(const {target} of entries)target.checkOverflow()}):null;
 function card(p){
  const a=el('article','pin'), msg=el('p','card-message',p.b);a.dataset.type=p.t;
@@ -80,8 +80,8 @@ function chooseFile(){
 }
 q('#form').onsubmit=async(e)=>{
  e.preventDefault();if(busy)return;
- const message=q('#body').value.trim(),author=q('#name').value.trim(),code=q('#code').value.trim();
- if(!author||!message||!code)return;
+ const message=q('#body').value.trim(),author=q('#name').value.trim();
+ if(!author||!message)return;
  q('#formError').textContent='';
  const fd=new FormData();fd.set('author',author);fd.set('message',message);
  if(target===null){
@@ -92,8 +92,8 @@ q('#form').onsubmit=async(e)=>{
  }else fd.set('reply_to',target);
  busy=true;q('#submit').disabled=true;q('#cancel').disabled=true;
  try{
-  await requestBoard({method:'POST',headers:{'X-Workshop-Code':code},body:fd});
-  savedCode=code;displayName=author;
+  await requestBoard({method:'POST',body:fd});
+  displayName=author;
   if(target===null)filter='All';else expanded.add(target);
   q('#editor').hidden=true;q('#status').textContent=target===null?'Posted to the board.':'Reply posted.';
   await loadBoard();
