@@ -10,6 +10,7 @@ globalThis.fetch=async (path,init={})=>{
  if(p.endsWith('/fm_board_posts')){
   if(method==='POST'){state.posts.push({...JSON.parse(init.body),created_at:'2026-12-14T00:00:00Z',hidden:false});return new Response(null,{status:201})}
   const id=u.searchParams.get('id')?.slice(3);
+  if(method==='PATCH'){const row=state.posts.find(x=>x.id===id&&!x.hidden&&x.owner_digest===u.searchParams.get('owner_digest')?.slice(3));if(row)row.hidden=true;return Response.json(row?[{id}]:[])}
   return Response.json(state.posts.filter(row=>!row.hidden&&(!id||row.id===id)).map(row=>({...row,fm_board_replies:state.replies.filter(r=>r.post_id===row.id)})));
  }
  if(p.endsWith('/fm_board_replies')){state.replies.push(JSON.parse(init.body));return new Response(null,{status:201})}
@@ -28,7 +29,8 @@ const write=(fields,opts={})=>{
  const body=new FormData();for(const [k,v] of Object.entries(fields))body.append(k,v);
  return handle(new Request(u,{method:'POST',headers:{origin:opts.origin||origin},body}));
 };
-const post={id:crypto.randomUUID(),author:'Workshop guest',message:'Testing 1, 2',category:'Idea',link:'https://www.amazon.science/'};
+const owner='1'.repeat(64);
+const post={owner_token:owner,id:crypto.randomUUID(),author:'Workshop guest',message:'Testing 1, 2',category:'Idea',link:'https://www.amazon.science/'};
 writes='';assert.equal((await write(post)).status,503);writes='enabled';
 assert.equal((await write(post,{origin:'https://not-the-board.invalid'})).status,403);
 assert.equal((await write({...post,link:'javascript:alert(1)'})).status,400);
@@ -41,5 +43,9 @@ assert.equal((await write({reply_to:post.id,author:'Another guest',message:'Seco
 const list=await (await read()).json();
 assert.equal(list.posts.length,1);assert.equal(list.posts[0].link,post.link);assert.equal(list.posts[0].fm_board_replies[0].message,'Second client');
 const file=await read('?file='+post.id);assert.equal(file.headers.get('content-disposition'),'attachment; filename="attachment.pdf"');
-assert.equal(await file.text(),'%PDF-1.7 mock');state.posts[0].hidden=true;assert.equal((await read('?file='+post.id)).status,404);
+assert.equal(await file.text(),'%PDF-1.7 mock');assert.notEqual(state.posts[0].owner_digest,owner);
+assert.equal((await write({owner_action:'remove',id:post.id})).status,403);
+assert.equal((await write({owner_action:'remove',id:post.id,owner_token:'2'.repeat(64)})).status,403);
+assert.equal((await write({owner_action:'remove',id:post.id,owner_token:owner})).status,200);
+assert.equal((await (await read()).json()).posts.length,0);assert.equal((await read('?file='+post.id)).status,404);
 console.log('PASS: two-client read/write flow against a fake storage adapter; public writing, writes-off switch, upload budget, input validation, retry, PDF and moderation checks');

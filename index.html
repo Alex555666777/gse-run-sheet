@@ -609,10 +609,7 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 .record-again{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
 .record-again button{padding:7px 12px;font-size:14px;font-weight:650}
 
-.fm-board-nav{display:flex;align-items:center;gap:18px;font-size:.86rem;}
-.fm-board-nav [aria-current=page]{font-weight:700;color:var(--text);border-bottom:2px solid var(--required);padding:5px 0;}
-.fm-board-nav a{color:var(--muted);padding:5px 0;text-decoration:none;}
-.fm-board-nav a:hover,.fm-board-nav a:focus-visible{color:var(--text);text-decoration:underline;}
+.fm-screen-switch{position:relative;line-height:1.25}.fm-screen-switch summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;white-space:nowrap}.fm-screen-switch summary::-webkit-details-marker{display:none}.fm-screen-switch summary::after{content:"";width:6px;height:6px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-top:-3px}.fm-screen-switch[open] summary::after{transform:rotate(225deg);margin-top:3px}.fm-screen-switch-menu{position:absolute;top:calc(100% + 7px);left:0;z-index:35;min-width:152px;display:grid;gap:2px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 8px 22px #0005}.fm-screen-switch-menu a,.fm-screen-switch-menu span{display:block;padding:7px 8px;border-radius:5px;text-decoration:none;color:var(--text);font:600 13px/1.25 Inter,system-ui,sans-serif;white-space:nowrap}.fm-screen-switch-menu a:hover{background:var(--hover,#1c241a)}.fm-screen-switch-menu [aria-current=page]{color:var(--required)}.fm-screen-switch a:focus-visible,.fm-screen-switch summary:focus-visible{outline:2px solid var(--required);outline-offset:2px}
 .fm-project-bar{max-width:78rem;margin:0 auto;padding:14px clamp(12px,3vw,28px) 0;}
 .fm-project-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .fm-project-label{color:var(--muted);font-weight:700;}
@@ -670,7 +667,7 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
     <span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
       <rect x="3" y="13" width="7" height="8" rx="1.5"/><path d="M6.5 13V8.5h7"/><circle cx="15" cy="8.5" r="2.4"/><path d="M17.4 8.5H21"/>
     </svg></span>
-    <div><div class="kicker">SO-101 workshop</div><div class="brand-title">Run sheet</div></div>
+    <div><div class="kicker">SO-101 workshop</div><details class="fm-screen-switch"><summary class="brand-title">Run sheet</summary><div class="fm-screen-switch-menu" role="navigation" aria-label="Follow Me views"><span aria-current="page">Run sheet</span><a href="./bulletin-board.html?from=sheet">Bulletin board</a></div></details></div>
   </div>
   <button class="route-chip" data-go="home" data-scroll="path"><span><small>Current path</small><b id="routeShort"></b></span><i>&#8599;</i></button>
   <div class="filter-shell">
@@ -689,10 +686,6 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 </nav>
 
 <div id="main">
-  <div class="fm-project-bar fm-board-nav" role="navigation" aria-label="Follow Me">
-    <span aria-current="page">Run Sheet</span>
-    <a href="./bulletin-board.html?from=sheet">Bulletin Board</a>
-  </div>
   <section class="fm-project-bar" aria-label="Follow Me projects">
     <div class="fm-project-controls">
       <label class="fm-project-label" for="fm-project-open">Open Project</label>
