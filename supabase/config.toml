@@ -1,0 +1,3 @@
+project_id = "follow-me-board"
+[functions.follow-me-board]
+verify_jwt = false
