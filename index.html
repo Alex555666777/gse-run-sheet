@@ -609,6 +609,10 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 .record-again{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
 .record-again button{padding:7px 12px;font-size:14px;font-weight:650}
 
+.fm-board-nav{display:flex;align-items:center;gap:18px;font-size:.86rem;}
+.fm-board-nav [aria-current=page]{font-weight:700;color:var(--text);border-bottom:2px solid var(--required);padding:5px 0;}
+.fm-board-nav a{color:var(--muted);padding:5px 0;text-decoration:none;}
+.fm-board-nav a:hover,.fm-board-nav a:focus-visible{color:var(--text);text-decoration:underline;}
 .fm-project-bar{max-width:78rem;margin:0 auto;padding:14px clamp(12px,3vw,28px) 0;}
 .fm-project-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .fm-project-label{color:var(--muted);font-weight:700;}
@@ -685,6 +689,10 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 </nav>
 
 <div id="main">
+  <div class="fm-project-bar fm-board-nav" role="navigation" aria-label="Follow Me">
+    <span aria-current="page">Run Sheet</span>
+    <a href="./bulletin-board.html?from=sheet">Bulletin Board</a>
+  </div>
   <section class="fm-project-bar" aria-label="Follow Me projects">
     <div class="fm-project-controls">
       <label class="fm-project-label" for="fm-project-open">Open Project</label>
