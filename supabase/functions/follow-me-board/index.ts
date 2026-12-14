@@ -67,6 +67,18 @@ export async function handle(req) {
  let body;try{body=await readForm(req)}catch(e){return json({error:e.message},400)}
  const field=(key)=>typeof body.get(key)==='string'?body.get(key).trim():'';
  const ownerToken=field('owner_token'), action=field('owner_action');
+ if(action==='recover'){
+  const id=field('id'),code=field('recovery_code');
+  if(!uuid.test(id)||!ownerPattern.test(code)||!ownerPattern.test(ownerToken)||code===ownerToken)
+   return json({error:'This recovery link is invalid or expired.'},403);
+  const oldDigest=await ownerDigest(code),digest=await ownerDigest(ownerToken),now=new Date().toISOString();
+  const query=new URLSearchParams({select:'id',id:'eq.'+id,hidden:'is.false',owner_digest:'is.null',owner_recovery_digest:'eq.'+oldDigest,owner_recovery_expires:'gt.'+now});
+  const rows=await dbJson('fm_board_posts?'+query,{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({owner_digest:digest,owner_recovery_digest:null,owner_recovery_expires:null})});
+  if(rows.length===1)return json({ok:true});
+  const [retry]=await dbJson('fm_board_posts?select=id&id=eq.'+id+'&owner_digest=eq.'+digest+'&hidden=is.false&limit=1');
+  if(retry)return json({ok:true});
+  return json({error:'This recovery link is invalid, expired, or already used.'},403);
+ }
  if(action){
   const id=field('id');
   if(!['remove','edit'].includes(action)||!uuid.test(id)||!ownerPattern.test(ownerToken))return json({error:'You can only manage your own posts.'},403);
