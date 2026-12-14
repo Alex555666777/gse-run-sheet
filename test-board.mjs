@@ -10,7 +10,7 @@ globalThis.fetch=async (path,init={})=>{
  if(p.endsWith('/fm_board_posts')){
   if(method==='POST'){state.posts.push({...JSON.parse(init.body),created_at:'2026-12-14T00:00:00Z',hidden:false});return new Response(null,{status:201})}
   const id=u.searchParams.get('id')?.slice(3);
-  if(method==='PATCH'){const row=state.posts.find(x=>x.id===id&&!x.hidden&&x.owner_digest===u.searchParams.get('owner_digest')?.slice(3));if(row)row.hidden=true;return Response.json(row?[{id}]:[])}
+  if(method==='PATCH'){const row=state.posts.find(x=>x.id===id&&!x.hidden&&x.owner_digest===u.searchParams.get('owner_digest')?.slice(3));if(row)Object.assign(row,JSON.parse(init.body));return Response.json(row?[{id}]:[])}
   return Response.json(state.posts.filter(row=>!row.hidden&&(!id||row.id===id)).map(row=>({...row,fm_board_replies:state.replies.filter(r=>r.post_id===row.id)})));
  }
  if(p.endsWith('/fm_board_replies')){state.replies.push(JSON.parse(init.body));return new Response(null,{status:201})}
@@ -44,6 +44,15 @@ const list=await (await read()).json();
 assert.equal(list.posts.length,1);assert.equal(list.posts[0].link,post.link);assert.equal(list.posts[0].fm_board_replies[0].message,'Second client');
 const file=await read('?file='+post.id);assert.equal(file.headers.get('content-disposition'),'attachment; filename="attachment.pdf"');
 assert.equal(await file.text(),'%PDF-1.7 mock');assert.notEqual(state.posts[0].owner_digest,owner);
+const edit={owner_action:'edit',id:post.id,owner_token:owner,category:'Comment',author:'Updated name',message:'Updated text',link:'https://example.com/'};
+assert.equal((await write({...edit,owner_token:'2'.repeat(64)})).status,403);
+assert.equal((await write({...edit,link:'javascript:alert(1)'})).status,400);
+assert.equal((await write({...edit,message:'x'.repeat(501)})).status,400);
+writes='';assert.equal((await write(edit)).status,503);writes='enabled';
+assert.equal((await write(edit)).status,200);
+const edited=(await (await read()).json()).posts[0];
+assert.equal(edited.message,edit.message);assert.equal(edited.author,edit.author);assert.equal(edited.category,edit.category);
+assert.equal(edited.link,edit.link);assert.equal(edited.file_name,'test.pdf');assert.equal(edited.fm_board_replies.length,1);assert.equal(state.posts[0].hidden,false);
 assert.equal((await write({owner_action:'remove',id:post.id})).status,403);
 assert.equal((await write({owner_action:'remove',id:post.id,owner_token:'2'.repeat(64)})).status,403);
 assert.equal((await write({owner_action:'remove',id:post.id,owner_token:owner})).status,200);
