@@ -659,7 +659,10 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 .fm-replay-repeat kbd { font:inherit; padding:0 4px; border:1px solid var(--line,#35443b); border-radius:4px; white-space:nowrap; }
 
 </style>
-<link rel="stylesheet" href="./follow-me-header.css?v=1">
+<style>.fm-section-title,.boardhead .fm-section-title{margin:0;color:var(--text);font:850 34px/1.13 Inter,system-ui,sans-serif;letter-spacing:-.04em}
+@media(max-width:510px){.fm-section-title,.boardhead .fm-section-title{font-size:28px}}
+#rail > .fm-section-title{margin-bottom:18px}</style>
+<link rel="stylesheet" href="./follow-me-header-v2.css">
 </head>
 <body>
 
@@ -670,10 +673,8 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
     </svg></span>
     <div class="fm-view-labels"><div class="kicker">SO-101 workshop</div><nav class="fm-view-nav" aria-label="Follow Me views"><a class="fm-view fm-view-sheet" href="./" aria-current="page">Run sheet</a><a class="fm-view fm-view-board" href="./bulletin-board.html?from=sheet">Bulletin board</a></nav></div>
   </div>
+  <h2 class="fm-section-title">Run Sheet</h2>
   <button class="route-chip" data-go="home" data-scroll="path"><span><small>Current path</small><b id="routeShort"></b></span><i>&#8599;</i></button>
-  <div class="filter-shell">
-    <div class="sections-label">Show</div>
-  </div>
   <div class="sections-label">Workshop sequence</div>
   <div id="railList"></div>
   <div class="appendix-wrap">
