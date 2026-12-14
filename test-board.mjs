@@ -10,8 +10,9 @@ globalThis.fetch=async (path,init={})=>{
  if(p.endsWith('/fm_board_posts')){
   if(method==='POST'){state.posts.push({...JSON.parse(init.body),created_at:'2026-12-14T00:00:00Z',hidden:false});return new Response(null,{status:201})}
   const id=u.searchParams.get('id')?.slice(3);
-  if(method==='PATCH'){const row=state.posts.find(x=>x.id===id&&!x.hidden&&x.owner_digest===u.searchParams.get('owner_digest')?.slice(3));if(row)Object.assign(row,JSON.parse(init.body));return Response.json(row?[{id}]:[])}
-  return Response.json(state.posts.filter(row=>!row.hidden&&(!id||row.id===id)).map(row=>({...row,fm_board_replies:state.replies.filter(r=>r.post_id===row.id)})));
+  const filters=(row)=>!row.hidden&&(!id||row.id===id)&&(!u.searchParams.has('owner_digest')||(u.searchParams.get('owner_digest')==='is.null'?!row.owner_digest:row.owner_digest===u.searchParams.get('owner_digest').slice(3)))&&(!u.searchParams.has('owner_recovery_digest')||row.owner_recovery_digest===u.searchParams.get('owner_recovery_digest').slice(3))&&(!u.searchParams.has('owner_recovery_expires')||row.owner_recovery_expires>u.searchParams.get('owner_recovery_expires').slice(3));
+  if(method==='PATCH'){const row=state.posts.find(filters);if(row)Object.assign(row,JSON.parse(init.body));return Response.json(row?[{id}]:[])}
+  return Response.json(state.posts.filter(filters).map(row=>u.searchParams.get('select')==='id'?{id:row.id}:{...row,fm_board_replies:state.replies.filter(r=>r.post_id===row.id)}));
  }
  if(p.endsWith('/fm_board_replies')){state.replies.push(JSON.parse(init.body));return new Response(null,{status:201})}
  if(p.includes('/storage/v1/object/')){
@@ -58,3 +59,18 @@ assert.equal((await write({owner_action:'remove',id:post.id,owner_token:'2'.repe
 assert.equal((await write({owner_action:'remove',id:post.id,owner_token:owner})).status,200);
 assert.equal((await (await read()).json()).posts.length,0);assert.equal((await read('?file='+post.id)).status,404);
 console.log('PASS: two-client read/write flow against a fake storage adapter; public writing, writes-off switch, upload budget, input validation, retry, PDF and moderation checks');
+
+const code='3'.repeat(64),recovered='4'.repeat(64),old=crypto.randomUUID();
+const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code))),x=>x.toString(16).padStart(2,'0')).join('');
+state.posts.push({id:old,hidden:false,owner_digest:null,owner_recovery_digest:digest,owner_recovery_expires:'2000-01-01T00:00:00.000Z'});
+const claim={id:old,owner_action:'recover',recovery_code:code,owner_token:recovered};
+assert.equal((await write(claim)).status,403);
+state.posts.at(-1).owner_recovery_expires='2099-01-01T00:00:00.000Z';
+assert.equal((await write({...claim,recovery_code:'5'.repeat(64)})).status,403);
+assert.equal((await write({...edit,id:old,owner_token:code})).status,403);
+assert.equal((await write(claim)).status,200);
+assert.equal((await write({...claim,owner_token:'5'.repeat(64)})).status,403);
+assert.equal((await write(claim)).status,200);
+assert.equal(state.posts.at(-1).owner_recovery_digest,null);
+assert.equal((await write({...edit,id:old,owner_token:recovered})).status,200);
+console.log('PASS: expired/invalid/reused codes rejected; the original browser can retry without granting another browser access');
