@@ -3,6 +3,11 @@ const categories = ['Idea','Question','Comment','Let’s collaborate'];
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const env = (name) => Deno.env.get(name) || '';
 const cap = 10_000_000;
+const ownerPattern=/^[0-9a-f]{64}$/;
+async function ownerDigest(token){
+ const ab=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+ return Array.from(new Uint8Array(ab),n=>n.toString(16).padStart(2,'0')).join('');
+}
 function linkOf(raw) {
  if(!raw)return null;
  if(raw.length>1500)throw new Error('Use a shorter web address.');
@@ -59,9 +64,19 @@ export async function handle(req) {
   return json({posts});
  }
  if(req.method!=='POST')return json({error:'Method not allowed.'},405);
- if(env('BOARD_PUBLIC_WRITES')!=='enabled')return json({error:'Posting is temporarily unavailable.'},503);
  let body;try{body=await readForm(req)}catch(e){return json({error:e.message},400)}
  const field=(key)=>typeof body.get(key)==='string'?body.get(key).trim():'';
+ const ownerToken=field('owner_token'), action=field('owner_action');
+ if(action){
+  const id=field('id');
+  if(action!=='remove'||!uuid.test(id)||!ownerPattern.test(ownerToken))return json({error:'You can only remove your own post.'},403);
+  const digest=await ownerDigest(ownerToken);
+  const updated=await dbJson('fm_board_posts?select=id&id=eq.'+id+'&owner_digest=eq.'+digest+'&hidden=is.false',{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({hidden:true})});
+  if(updated.length!==1)return json({error:'This post is not yours or was already removed.'},403);
+  return json({ok:true});
+ }
+ if(env('BOARD_PUBLIC_WRITES')!=='enabled')return json({error:'Posting is temporarily unavailable.'},503);
+ if(ownerToken&&!ownerPattern.test(ownerToken))return json({error:'Invalid post key. Start a new post and try again.'},400);
  const author=field('author'),message=field('message'),category=field('category'),postId=field('reply_to'),id=field('id');
  if(!author||author.length>40||!message||message.length>500||
     (!postId&&!categories.includes(category))||(postId&&!uuid.test(postId))||(!postId&&!uuid.test(id)))
@@ -90,7 +105,7 @@ export async function handle(req) {
   const uploaded=await request(object+id,{method:'POST',headers:{'Content-Type':type,'x-upsert':'false'},body:bytes});
   if(!uploaded.ok)throw new Error('upload');
  }
- const result=await db('fm_board_posts',postJson({id,author,message,category,link,file_name:name,file_type:type}));
+ const result=await db('fm_board_posts',postJson({id,author,message,category,link,file_name:name,file_type:type,owner_digest:ownerToken?await ownerDigest(ownerToken):null}));
  if(!result.ok){
   if(bytes)await request('/storage/v1/object/'+storage,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[id]})});
   throw new Error('post');
