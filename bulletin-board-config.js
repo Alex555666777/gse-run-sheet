@@ -1,2 +1,2 @@
-// Publish only the function's HTTPS URL here. No secrets or project keys.
-globalThis.FOLLOW_ME_BOARD_API = '';
+// Public endpoint only; this file contains no credentials.
+globalThis.FOLLOW_ME_BOARD_API = 'https://fqjoslcwbjbbjntgwmot.supabase.co/functions/v1/follow-me-board';
