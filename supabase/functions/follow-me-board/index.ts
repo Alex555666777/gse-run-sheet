@@ -1,0 +1,107 @@
+// This is the only public entry point. Keep the service-role key and posting code off GitHub Pages.
+const categories = ['Idea','Question','Comment','Let’s collaborate'];
+const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
+const env = (name) => Deno.env.get(name) || '';
+const cap = 10_000_000;
+const encode = new TextEncoder();
+const sha = (str) => crypto.subtle.digest('SHA-256', encode.encode(str)).then(x=>new Uint8Array(x));
+async function codeMatches(given, expected) {
+ if(expected.length<16||given.length>120)return false;
+ const [a,b]=await Promise.all([sha(given),sha(expected)]);
+ return a.reduce((diff,v,i)=>diff|(v^b[i]),0)===0;
+}
+function linkOf(raw) {
+ if(!raw)return null;
+ if(raw.length>1500)throw new Error('Use a shorter web address.');
+ let u;try{u=new URL(raw)}catch{throw new Error('Enter a full http:// or https:// address.')}
+ if(!['http:','https:'].includes(u.protocol)||!u.hostname||u.username||u.password)throw new Error('Use a web address without login details.');
+ return u.href;
+}
+async function readForm(req) {
+ if(!req.headers.get('content-type')?.startsWith('multipart/form-data;'))throw new Error('Invalid post format.');
+ const reader=req.body?.getReader();
+ if(!reader)throw new Error('No post data.');
+ const chunks=[];let size=0;
+ while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
+  if(size>cap+32_000){await reader.cancel();throw new Error('Maximum attachment size is 10 MB.');}
+  chunks.push(value);
+ }
+ return new Response(new Blob(chunks),{headers:{'Content-Type':req.headers.get('content-type')}}).formData();
+}
+export async function handle(req) {
+ const origin=req.headers.get('Origin');
+ const allowed=(env('BOARD_ORIGINS')||'https://gserobotics.com').split(',').map(x=>x.trim());
+ const cors=new Headers({'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
+ if(origin&&allowed.includes(origin))cors.set('Access-Control-Allow-Origin',origin);
+ const json=(v,status=200)=>Response.json(v,{status,headers:cors});
+ if(origin&&!allowed.includes(origin))return json({error:'Origin not allowed.'},403);
+ if(req.method==='OPTIONS'){
+  cors.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');cors.set('Access-Control-Allow-Headers','content-type,x-workshop-code');
+  return new Response(null,{status:204,headers:cors});
+ }
+ const base=env('SUPABASE_URL'), key=env('SUPABASE_SERVICE_ROLE_KEY');
+ if(!base||!key)return json({error:'Board storage is not configured.'},503);
+ const request=(path,init={})=>fetch(base+path,{...init,headers:{apikey:key,Authorization:'Bearer '+key,...init.headers}});
+ const db=(path,init)=>request('/rest/v1/'+path,init);
+ const dbJson=async(path,init)=>{const res=await db(path,init);if(!res.ok)throw new Error('storage');return res.json()};
+ const postJson=(body)=>({method:'POST',headers:{'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(body)});
+ const storage='fm-board-attachments';
+ const object='/storage/v1/object/'+storage+'/';
+ const rate=(scope,limit)=>dbJson('rpc/fm_board_consume',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_scope:scope,p_cap:limit})});
+ const params=new URL(req.url).searchParams, fileId=params.get('file');
+ try{
+ if(req.method==='GET'){
+  if(fileId!==null){
+   if(!uuid.test(fileId))return json({error:'File not found.'},404);
+   const [row]=await dbJson('fm_board_posts?select=file_type&id=eq.'+fileId+'&hidden=is.false&limit=1');
+   if(!row?.file_type)return json({error:'File not found.'},404);
+   const response=await request('/storage/v1/object/authenticated/'+storage+'/'+fileId);
+   if(!response.ok)return json({error:'File unavailable.'},404);
+   cors.set('Content-Type',row.file_type);
+   cors.set('Content-Security-Policy',"default-src 'none'; sandbox");
+   cors.set('Content-Disposition',row.file_type==='application/pdf'?'attachment; filename="attachment.pdf"':'inline; filename="attachment.jpg"');
+   return new Response(response.body,{headers:cors});
+  }
+  const posts=await dbJson('fm_board_posts?select=id,category,author,message,created_at,link,file_name,file_type,fm_board_replies(author,message,created_at)&hidden=is.false&fm_board_replies.hidden=is.false&fm_board_replies.order=created_at.asc&fm_board_replies.limit=100&order=created_at.desc,id.desc&limit=100');
+  return json({posts});
+ }
+ if(req.method!=='POST')return json({error:'Method not allowed.'},405);
+ if(!await codeMatches(req.headers.get('x-workshop-code')||'',env('BOARD_POST_CODE')))return json({error:'Enter the workshop posting code.'},403);
+ let body;try{body=await readForm(req)}catch(e){return json({error:e.message},400)}
+ const field=(key)=>typeof body.get(key)==='string'?body.get(key).trim():'';
+ const author=field('author'),message=field('message'),category=field('category'),postId=field('reply_to'),id=field('id');
+ if(!author||author.length>40||!message||message.length>500||
+    (!postId&&!categories.includes(category))||(postId&&!uuid.test(postId))||(!postId&&!uuid.test(id)))
+  return json({error:'Check the name, message and category.'},400);
+ if(postId){
+  const [post]=await dbJson('fm_board_posts?select=id&id=eq.'+postId+'&hidden=is.false&limit=1');
+  if(!post)return json({error:'Post not found.'},404);
+  if(!await rate('replies',120))return json({error:'Too many replies. Try again later.'},429);
+  if(!(await db('fm_board_replies',postJson({post_id:postId,author,message}))).ok)throw new Error('reply');
+  return json({ok:true},201);
+ }
+ let link;try{link=linkOf(field('link'))}catch(e){return json({error:e.message},400)}
+ const f=body.get('file');let type=null,name=null,bytes=null;
+ if(f instanceof File&&(f.name||f.size)){
+  type=f.type;name=f.name.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,120)||'Attachment';
+  if(!f.size||f.size>cap||!['image/jpeg','application/pdf'].includes(type))return json({error:'Choose a JPEG or PDF up to 10 MB.'},400);
+  bytes=new Uint8Array(await f.arrayBuffer());
+  const magic=type==='image/jpeg'?[0xff,0xd8,0xff]:[37,80,68,70,45];
+  if(!magic.every((v,i)=>bytes[i]===v))return json({error:'The file does not look like a JPEG or PDF.'},400);
+ }
+ const [prior]=await dbJson('fm_board_posts?select=id&id=eq.'+id+'&limit=1');
+ if(prior)return json({ok:true},200);
+ if(!await rate('posts',40)||bytes&&!await rate('uploads',12))return json({error:'Posting limit reached. Try again later.'},429);
+ if(bytes){
+  const uploaded=await request(object+id,{method:'POST',headers:{'Content-Type':type,'x-upsert':'false'},body:bytes});
+  if(!uploaded.ok)throw new Error('upload');
+ }
+ const result=await db('fm_board_posts',postJson({id,author,message,category,link,file_name:name,file_type:type}));
+ if(!result.ok){
+  if(bytes)await request('/storage/v1/object/'+storage,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[id]})});
+  throw new Error('post');
+ }
+ return json({ok:true},201);
+ } catch { return json({error:'Board storage is temporarily unavailable. Try again.'},503); }
+}
+Deno.serve(handle);
