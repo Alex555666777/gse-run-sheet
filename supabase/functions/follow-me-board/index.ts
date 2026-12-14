@@ -69,9 +69,18 @@ export async function handle(req) {
  const ownerToken=field('owner_token'), action=field('owner_action');
  if(action){
   const id=field('id');
-  if(action!=='remove'||!uuid.test(id)||!ownerPattern.test(ownerToken))return json({error:'You can only remove your own post.'},403);
+  if(!['remove','edit'].includes(action)||!uuid.test(id)||!ownerPattern.test(ownerToken))return json({error:'You can only manage your own posts.'},403);
+  let changes={hidden:true};
+  if(action==='edit'){
+   if(env('BOARD_PUBLIC_WRITES')!=='enabled')return json({error:'Editing is temporarily unavailable.'},503);
+   const author=field('author'),message=field('message'),category=field('category');
+   if(!author||author.length>40||!message||message.length>500||!categories.includes(category))
+    return json({error:'Check the name, message and category.'},400);
+   let link;try{link=linkOf(field('link'))}catch(e){return json({error:e.message},400)}
+   changes={author,message,category,link};
+  }
   const digest=await ownerDigest(ownerToken);
-  const updated=await dbJson('fm_board_posts?select=id&id=eq.'+id+'&owner_digest=eq.'+digest+'&hidden=is.false',{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({hidden:true})});
+  const updated=await dbJson('fm_board_posts?select=id&id=eq.'+id+'&owner_digest=eq.'+digest+'&hidden=is.false',{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify(changes)});
   if(updated.length!==1)return json({error:'This post is not yours or was already removed.'},403);
   return json({ok:true});
  }
