@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const code='test-value-not-a-production-secret';
+let writes='enabled', attachmentSpace=true;
 const state={posts:[],replies:[],files:new Map()};
-globalThis.Deno={serve(){},env:{get:(k)=>({SUPABASE_URL:'https://mock.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake-service-key',BOARD_POST_CODE:code})[k]}};
+globalThis.Deno={serve(){},env:{get:(k)=>({SUPABASE_URL:'https://mock.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake-service-key',BOARD_PUBLIC_WRITES:writes})[k]}};
 globalThis.fetch=async (path,init={})=>{
  const u=new URL(path), p=u.pathname,method=init.method||'GET';
  if(p.endsWith('/fm_board_consume'))return Response.json(true);
+ if(p.endsWith('/fm_board_reserve_upload'))return Response.json(attachmentSpace);
  if(p.endsWith('/fm_board_posts')){
   if(method==='POST'){state.posts.push({...JSON.parse(init.body),created_at:'2026-12-14T00:00:00Z',hidden:false});return new Response(null,{status:201})}
   const id=u.searchParams.get('id')?.slice(3);
@@ -25,18 +26,20 @@ const u='https://mock.invalid/functions/v1/follow-me-board',origin='https://gser
 const read=(suffix='')=>handle(new Request(u+suffix));
 const write=(fields,opts={})=>{
  const body=new FormData();for(const [k,v] of Object.entries(fields))body.append(k,v);
- return handle(new Request(u,{method:'POST',headers:{origin:opts.origin||origin,'x-workshop-code':opts.code??code},body}));
+ return handle(new Request(u,{method:'POST',headers:{origin:opts.origin||origin},body}));
 };
 const post={id:crypto.randomUUID(),author:'Workshop guest',message:'Testing 1, 2',category:'Idea',link:'https://www.amazon.science/'};
-assert.equal((await write(post,{code:''})).status,403);
+writes='';assert.equal((await write(post)).status,503);writes='enabled';
 assert.equal((await write(post,{origin:'https://not-the-board.invalid'})).status,403);
 assert.equal((await write({...post,link:'javascript:alert(1)'})).status,400);
 assert.equal((await write({...post,file:new File(['not a pdf'],'fake.pdf',{type:'application/pdf'})})).status,400);
-assert.equal((await write({...post,file:new File(['%PDF-1.7 mock'],'test.pdf',{type:'application/pdf'})})).status,201);
+const withFile={...post,file:new File(['%PDF-1.7 mock'],'test.pdf',{type:'application/pdf'})};
+attachmentSpace=false;assert.equal((await write(withFile)).status,429);attachmentSpace=true;
+assert.equal((await write(withFile)).status,201);
 assert.equal((await write(post)).status,200);
 assert.equal((await write({reply_to:post.id,author:'Another guest',message:'Second client'})).status,201);
 const list=await (await read()).json();
 assert.equal(list.posts.length,1);assert.equal(list.posts[0].link,post.link);assert.equal(list.posts[0].fm_board_replies[0].message,'Second client');
 const file=await read('?file='+post.id);assert.equal(file.headers.get('content-disposition'),'attachment; filename="attachment.pdf"');
 assert.equal(await file.text(),'%PDF-1.7 mock');state.posts[0].hidden=true;assert.equal((await read('?file='+post.id)).status,404);
-console.log('PASS: two-client read/write flow against a fake storage adapter; authorization, input validation, retry, PDF and moderation checks');
+console.log('PASS: two-client read/write flow against a fake storage adapter; public writing, writes-off switch, upload budget, input validation, retry, PDF and moderation checks');
