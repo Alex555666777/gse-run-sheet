@@ -24,7 +24,7 @@
 <dialog id="removeDialog" aria-labelledby="removeTitle"><form id="removeForm"><h2 id="removeTitle">Remove your post?</h2><p>The post, its replies and attachments will be removed from the public board.</p><blockquote id="removePreview"></blockquote><p id="removeError" role="alert"></p><footer><button type="button" id="cancelRemove" autofocus>Cancel</button><button class="remove-submit" type="submit">Remove post</button></footer></form></dialog>
 </main>
 
-<script>if(new URLSearchParams(location.search).get('view')==='ngss'){document.documentElement.dataset.boardView='ngss';document.querySelector('.ngss-board-intro').hidden=false;for(const id of ['docUrl','editUrl'])document.getElementById(id).previousSibling.textContent='Make a reference to a Google Doc or web page URL ';}</script>
+<script>if(new URLSearchParams(location.search).get('view')==='ngss'){document.documentElement.dataset.boardView='ngss';if(window.self!==window.top)document.documentElement.dataset.boardEmbedded='';document.querySelector('.ngss-board-intro').hidden=false;for(const id of ['docUrl','editUrl'])document.getElementById(id).previousSibling.textContent='Make a reference to a Google Doc or web page URL ';}</script>
 <script src="./bulletin-board-config.js"></script>
 <script>
 const q=(s)=>document.querySelector(s), tags=['Idea','Question','Comment','Let’s collaborate'];
@@ -298,7 +298,7 @@ button.card-control:hover{background:none;text-decoration:underline}
 html[data-board-view=ngss]{--bg:#07080b;--panel:#0e1118;--panel2:#111620;--line:#252c3b;--text:#e9edf4;--muted:#a5afc1;--required:#a4b5ff;background:var(--bg)}
 html[data-board-view=ngss] body{background:var(--bg);font:15px/1.5 Inter,system-ui,sans-serif}
 html[data-board-view=ngss] main{padding:12px 14px 22px}
-html[data-board-view=ngss] .fm-board-top,html[data-board-view=ngss] .fm-section-title{display:none}
+html[data-board-view=ngss] .fm-board-top,html[data-board-view=ngss][data-board-embedded] .fm-section-title{display:none}
 html[data-board-view=ngss] .preview{max-width:none}
 html[data-board-view=ngss] .boardhead p{color:var(--muted)}
 html[data-board-view=ngss] .fm-board-intro{display:none}
