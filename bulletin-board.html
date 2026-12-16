@@ -257,7 +257,8 @@ fieldset{border:1px solid var(--line);border-radius:9px;padding:10px}legend{padd
 .cards{align-items:start}
 .pin .card-message{margin:7px 0 0;color:var(--text);line-height:1.42;min-height:2.84em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-wrap}
 .pin .card-message.is-full{display:block;overflow:visible}
-.card-tools{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;align-items:start;gap:1px;min-height:25px;padding-top:4px;width:100%}
+.card-tools{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;align-items:start;align-content:start;gap:1px;min-height:45px;padding-top:4px;width:100%}
+#posts .cards:has(.post-updated) .pin>.meta{min-height:36px;align-items:start}
 .card-control{font:inherit;font-size:12px;color:#a8d6be;background:none;border:0;border-radius:2px;padding:0;cursor:pointer;line-height:20px}
 button.card-control:hover{background:none;text-decoration:underline}
 .card-files{grid-column:1;min-width:0;width:100%}
