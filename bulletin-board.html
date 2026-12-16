@@ -24,7 +24,7 @@
 <dialog id="removeDialog" aria-labelledby="removeTitle"><form id="removeForm"><h2 id="removeTitle">Remove your post?</h2><p>The post, its replies and attachments will be removed from the public board.</p><blockquote id="removePreview"></blockquote><p id="removeError" role="alert"></p><footer><button type="button" id="cancelRemove" autofocus>Cancel</button><button class="remove-submit" type="submit">Remove post</button></footer></form></dialog>
 </main>
 
-<script>if(new URLSearchParams(location.search).get('view')==='ngss'){document.documentElement.dataset.boardView='ngss';document.querySelector('.ngss-board-intro').hidden=false;}</script>
+<script>if(new URLSearchParams(location.search).get('view')==='ngss'){document.documentElement.dataset.boardView='ngss';document.querySelector('.ngss-board-intro').hidden=false;for(const id of ['docUrl','editUrl'])document.getElementById(id).previousSibling.textContent='Make a reference to a Google Doc or web page URL ';}</script>
 <script src="./bulletin-board-config.js"></script>
 <script>
 const q=(s)=>document.querySelector(s), tags=['Idea','Question','Comment','Let’s collaborate'];
