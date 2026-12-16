@@ -9,7 +9,7 @@
       <rect x="3" y="13" width="7" height="8" rx="1.5"/><path d="M6.5 13V8.5h7"/><circle cx="15" cy="8.5" r="2.4"/><path d="M17.4 8.5H21"/>
     </svg></span>
     <div class="fm-view-labels"><div class="kicker">SO-101 workshop</div><nav class="fm-view-nav" aria-label="Follow Me views"><a class="fm-view fm-view-sheet run-link" href="./">Run sheet</a><a class="fm-view fm-view-board" href="./bulletin-board.html" aria-current="page">Bulletin board</a></nav></div>
-  </div></header><div class="preview"><div class="workspace" id="workspace"><section class="board" id="board"><div class="boardhead"><div><h1 class="fm-section-title">Bulletin Board</h1><p>Share an idea, ask a question, or find someone to work with.</p></div><div class="board-tools"><button id="refresh" class="plain" type="button">Refresh posts</button><div class="filters" id="filters" aria-label="Filter posts"></div></div><details id="postMenu"><summary id="new" class="primary">+ New post</summary><div class="post-options" aria-label="Choose a post category"><button type="button" data-category="Idea">Idea</button><button type="button" data-category="Question">Question</button><button type="button" data-category="Comment">Comment</button><button type="button" data-category="Let’s collaborate">Let’s collaborate</button></div></details></div><section id="editor" hidden aria-labelledby="dialogTitle"><form id="form">
+  </div></header><div class="preview"><div class="workspace" id="workspace"><section class="board" id="board"><div class="boardhead"><div><h1 class="fm-section-title">Bulletin Board</h1><p class="fm-board-intro">Share an idea, ask a question, or find someone to work with.</p><p class="ngss-board-intro" hidden>Share an idea, ask a question, or find collaborators for a robotics project</p></div><div class="board-tools"><button id="refresh" class="plain" type="button">Refresh posts</button><div class="filters" id="filters" aria-label="Filter posts"></div></div><details id="postMenu"><summary id="new" class="primary">+ New post</summary><div class="post-options" aria-label="Choose a post category"><button type="button" data-category="Idea">Idea</button><button type="button" data-category="Question">Question</button><button type="button" data-category="Comment">Comment</button><button type="button" data-category="Let’s collaborate">Let’s collaborate</button></div></details></div><section id="editor" hidden aria-labelledby="dialogTitle"><form id="form">
 <h2 id="dialogTitle">New post</h2>
 <label>Message <textarea id="body" rows="4" maxlength="500" required></textarea></label>
 <label>Name <input id="name" maxlength="40" placeholder="Name or nickname" required></label>
@@ -24,7 +24,7 @@
 <dialog id="removeDialog" aria-labelledby="removeTitle"><form id="removeForm"><h2 id="removeTitle">Remove your post?</h2><p>The post, its replies and attachments will be removed from the public board.</p><blockquote id="removePreview"></blockquote><p id="removeError" role="alert"></p><footer><button type="button" id="cancelRemove" autofocus>Cancel</button><button class="remove-submit" type="submit">Remove post</button></footer></form></dialog>
 </main>
 
-<script>if(new URLSearchParams(location.search).get('view')==='ngss')document.documentElement.dataset.boardView='ngss';</script>
+<script>if(new URLSearchParams(location.search).get('view')==='ngss'){document.documentElement.dataset.boardView='ngss';document.querySelector('.ngss-board-intro').hidden=false;}</script>
 <script src="./bulletin-board-config.js"></script>
 <script>
 const q=(s)=>document.querySelector(s), tags=['Idea','Question','Comment','Let’s collaborate'];
@@ -300,6 +300,7 @@ html[data-board-view=ngss] main{padding:12px 14px 22px}
 html[data-board-view=ngss] .fm-board-top,html[data-board-view=ngss] .fm-section-title{display:none}
 html[data-board-view=ngss] .preview{max-width:none}
 html[data-board-view=ngss] .boardhead p{color:var(--muted)}
+html[data-board-view=ngss] .fm-board-intro{display:none}
 html[data-board-view=ngss] .boardhead #new,html[data-board-view=ngss] .primary{background:#b0beff;color:#0c1430;border-color:#b0beff}
 html[data-board-view=ngss] .filters button,html[data-board-view=ngss] .pin,html[data-board-view=ngss] .post-options,html[data-board-view=ngss] #editor form{border-color:#30394c;background:#111620}
 html[data-board-view=ngss] .filters button[aria-pressed=true]{color:#d8dfff;background:#232f53;border-color:#657bbf}
