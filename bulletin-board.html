@@ -132,7 +132,7 @@ input[type=file]{min-height:44px}
       <rect x="3" y="13" width="7" height="8" rx="1.5"/><path d="M6.5 13V8.5h7"/><circle cx="15" cy="8.5" r="2.4"/><path d="M17.4 8.5H21"/>
     </svg></span>
     <div class="fm-view-labels"><div class="kicker">SO-101 workshop</div><nav class="fm-view-nav" aria-label="Follow Me views"><a class="fm-view fm-view-sheet run-link" href="./">Run sheet</a><a class="fm-view fm-view-board" href="./bulletin-board.html" aria-current="page">Bulletin board</a></nav></div>
-  </div></header><div class="preview"><div class="workspace" id="workspace"><section class="board" id="board"><div class="boardhead"><div><a class="ngss-back" href="https://ngss.gserobotics.com/#bulletin-board">← NGSS Robotics</a><h1 class="fm-section-title">Bulletin Board</h1><p class="fm-board-intro">Share an idea, ask a question, or find someone to work with.</p><p class="ngss-board-intro">Share an idea, ask a question, or find collaborators for a robotics project</p></div><div class="board-tools"><button id="refresh" class="plain" type="button">Refresh posts</button><div class="filters" id="filters" aria-label="Filter posts"></div></div><a class="ngss-open" href="https://gserobotics.com/bulletin-board.html?view=ngss&amp;v=ngss-attachment-labels" target="_blank" rel="noopener noreferrer">Open board in a new tab ↗</a><details id="postMenu"><summary id="new" class="primary">+ New post</summary><div class="post-options" aria-label="Choose a post category"><button type="button" data-category="Idea">Idea</button><button type="button" data-category="Question">Question</button><button type="button" data-category="Comment">Comment</button><button type="button" data-category="Let’s collaborate">Let’s collaborate</button></div></details></div><section id="editor" hidden aria-labelledby="dialogTitle"><form id="form">
+  </div></header><div class="preview"><div class="workspace" id="workspace"><section class="board" id="board"><div class="boardhead"><div><a class="ngss-back" href="https://ngss.gserobotics.com/#bulletin-board">← NGSS Robotics</a><h1 class="fm-section-title">Bulletin Board</h1><p class="fm-board-intro">Share an idea, ask a question, or find someone to work with.</p><p class="ngss-board-intro">Share an idea, ask a question, or find collaborators for a robotics project</p></div><div class="board-tools"><button id="refresh" class="plain" type="button">Refresh posts</button><div class="filters" id="filters" aria-label="Filter posts"></div></div><a class="ngss-open" href="https://gserobotics.com/bulletin-board.html?view=ngss&amp;v=steady-board" target="_blank" rel="noopener noreferrer">Open board in a new tab ↗</a><details id="postMenu"><summary id="new" class="primary">+ New post</summary><div class="post-options" aria-label="Choose a post category"><button type="button" data-category="Idea">Idea</button><button type="button" data-category="Question">Question</button><button type="button" data-category="Comment">Comment</button><button type="button" data-category="Let’s collaborate">Let’s collaborate</button></div></details></div><section id="editor" hidden aria-labelledby="dialogTitle"><form id="form">
 <h2 id="dialogTitle">New post</h2>
 <label>Message <textarea id="body" rows="4" maxlength="500" required></textarea></label>
 <label>Name <input id="name" maxlength="40" placeholder="Name or nickname" required></label>
@@ -179,10 +179,10 @@ async function requestBoard(init){
  if(!res.ok)throw Error(result.error||'Board service is unavailable. Try again.');
  return result;
 }
-async function loadBoard(){
+async function loadBoard(init){
  q('#refresh').disabled=true;
- try{const result=await requestBoard();editAttachmentEnabled=result.capabilities?.editAttachment===true;data=result.posts.map(postModel);render();q('#boardNotice').textContent='';return true}
- catch(e){q('#boardNotice').textContent=e.message;return false}
+ try{const result=await requestBoard(init?.signal?init:undefined);editAttachmentEnabled=result.capabilities?.editAttachment===true;data=result.posts.map(postModel);render();q('#boardNotice').textContent='';return true}
+ catch(e){q('#boardNotice').textContent=e.name==='TimeoutError'?'Posts didn’t load. Select Refresh posts to try again.':e.message;return false}
  finally{q('#refresh').disabled=false}
 }
 
@@ -308,7 +308,6 @@ for(const option of document.querySelectorAll('#postMenu [data-category]'))optio
 const ngssEmbedded=document.documentElement.hasAttribute('data-board-embedded');
 if(ngssEmbedded){
  window.addEventListener('message',e=>{if(e.origin!=='https://ngss.gserobotics.com'||e.source!==window.parent||e.data?.type!=='ngss-board-compose'||!tags.includes(e.data.category))return;compose(null,e.data.category,null)});
- window.parent.postMessage({type:'ngss-board-ready'},'https://ngss.gserobotics.com');
 }
 q('#cancel').onclick=()=>{q('#editor').hidden=true;if(ngssEmbedded&&!composeOrigin?.isConnected)window.parent.postMessage({type:'ngss-board-focus'},'https://ngss.gserobotics.com');else (composeOrigin?.isConnected?composeOrigin:q('#new')).focus()};
 let previewUrl=null;
@@ -368,5 +367,11 @@ if(recovery){
  };
  dlg.showModal();
 }
-render();loadBoard();
+const ngssView=document.documentElement.dataset.boardView==='ngss';
+if(!ngssView){render();loadBoard()}
+else{
+ q('#boardNotice').textContent='Loading posts…';
+ const init=typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(10000)}:undefined;
+ loadBoard(init).finally(()=>{if(ngssEmbedded)window.parent.postMessage({type:'ngss-board-ready'},'https://ngss.gserobotics.com')});
+}
 </script></body></html>
