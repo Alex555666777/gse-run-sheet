@@ -360,17 +360,17 @@ details.lib[open] summary i{background:var(--acc)}
 </style>
 <main id="p-simulate" class="panel">
 <div class="wrap sim">
-<div class="stackbar" id="stackBar"><div class="sbhead"><div class="sbleft"><small class="sbcap">Activity buttons</small><div class="keys sbkeys" aria-label="Activity buttons"><button class="key startsig" id="startSig"><i class="kbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><small class="kl" id="startLbl">Manual</small><span class="kc"><span id="startTxt">Pick Task</span></span><small class="kd" id="startSub">Start here, one step at a time</small></button><button class="key samplebtn" id="sampleBtn" title="Plays a ready-made stack: Med delivery · Rover · Confidence switch × Theta*"><i class="kbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z"/></svg></i><small class="kl" id="sampleLbl">Or auto demo</small><span class="kc"><span>Run Sample</span></span><small class="kd">Med delivery · Rover · Switch × Theta*</small></button></div></div><div class="sbtitle"><small>Your stack</small><h2 id="stackTitle">–</h2><p id="stackSub">–</p><div class="picks dds" id="picks" aria-label="Your stack: pick each step"><details id="acc-mission" class="acc dd"><summary><i>1</i><span><small>Mission</small><b id="sum1"></b></span></summary><div class="body">
+<div class="stackbar" id="stackBar"><div class="sbhead"><div class="sbleft"><small class="sbcap">Activity buttons</small><div class="keys sbkeys" aria-label="Activity buttons"><button class="key startsig" id="startSig"><i class="kbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><small class="kl" id="startLbl">Manual</small><span class="kc"><span id="startTxt">Pick Task</span></span><small class="kd" id="startSub">One step at a time</small></button><button class="key samplebtn" id="sampleBtn" title="Run a ready-made med delivery demo"><i class="kbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z"/></svg></i><small class="kl" id="sampleLbl">Auto demo</small><span class="kc"><span>Run Sample</span></span><small class="kd">Med delivery</small></button></div></div><div class="sbtitle"><small>Your stack</small><h2 id="stackTitle">–</h2><p id="stackSub">–</p><div class="picks dds" id="picks" aria-label="Your stack: pick each step"><details id="acc-mission" class="acc dd"><summary><i>1</i><span><small>Mission</small><b id="sum1"></b></span></summary><div class="body">
 <p class="lay">Rules of the game: what the robot must achieve, and with how much battery. <button class="link" data-info="layer:mission">What each mission tests →</button></p>
 <div class="opts" id="missions"></div>
 <label class="fld" for="deliv"><b>Deliveries per episode</b><select class="sel" id="deliv"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
 <label class="fld" for="battery"><b>Battery budget<span id="batteryv">34</span></b><input type="range" id="battery" min="15" max="60" step="1" value="34"></label>
-</div></details><details id="acc-robot" class="acc dd"><summary><i>2</i><span><small>Robot</small><b id="sum2"></b></span></summary><div class="body"><p class="lay">The body that executes every plan: speed, turning and what it can cross. <button class="link" data-info="layer:robot">Why the body matters →</button></p><div class="opts two" id="robots"></div></div></details><details id="acc-brain" class="acc dd"><summary><i>3</i><span><small>Task brain<span class="ly"> · layer 2</span></small><b id="sum4"></b></span></summary><div class="body">
+</div></details><details id="acc-robot" class="acc dd"><summary><i>2</i><span><small>Robot</small><b id="sum2"></b></span></summary><div class="body"><p class="lay">The body that executes every plan: speed, turning and what it can cross. <button class="link" data-info="layer:robot">Why the body matters →</button></p><div class="opts two" id="robots"></div></div></details><details id="acc-brain" class="acc dd"><summary><i>3</i><span><small>Task brain</small><b id="sum4"></b></span></summary><div class="body">
 <p class="lay"><b>Layer 2</b> decides what to do next: which shelf, whether to look first, which patient. <button class="link" data-info="layer:task">Compare the four brains →</button></p>
 <div class="opts" id="brains"></div>
 <label class="fld" for="thr"><b>Confidence trigger<span id="thrv">55%</span></b><input type="range" id="thr" min="30" max="90" step="5" value="55"></label>
 <label class="fld" for="explore"><b>Exploration episodes before baking<span id="explorev">3</span></b><input type="range" id="explore" min="1" max="6" step="1" value="3"></label>
-</div></details><details id="acc-planner" class="acc dd"><summary><i>4</i><span><small>Motion planner<span class="ly"> · layer 1</span></small><b id="sum5"></b></span></summary><div class="body"><p class="lay"><b>Layer 1</b> turns each GoTo into a collision-free path, and replans when the world surprises it. <button class="link" data-info="layer:motion">Compare the planners →</button></p><div class="opts" id="planners"></div></div></details></div></div></div>
+</div></details><details id="acc-planner" class="acc dd"><summary><i>4</i><span><small>Motion planner</small><b id="sum5"></b></span></summary><div class="body"><p class="lay"><b>Layer 1</b> turns each GoTo into a collision-free path, and replans when the world surprises it. <button class="link" data-info="layer:motion">Compare the planners →</button></p><div class="opts" id="planners"></div></div></details></div></div></div>
 </div>
 <div class="main">
 <style>
@@ -417,6 +417,14 @@ details.lib[open] summary i{background:var(--acc)}
  #stackBar .sbkeys .key{flex-basis:100%}
  .view .planner-search-caption{top:56px}
  .view .toast{top:92px}
+}
+/* Keep the inner divider but omit the frame around stack setup. */
+#stackBar{border-color:transparent}
+#stackBar::before{display:none}
+@media(min-width:1181px){
+ #stackBar{padding-inline-end:0;border-inline-end-width:0}
+ #stackBar .sbleft{width:249px}
+ #stackBar .picks{position:relative;top:4px}
 }
 #picks{--pick-gold:#e9b23a;--pick-gold-text:#ffd76a}
 #picks .lay > .link{color:var(--pick-gold-text);text-decoration-color:color-mix(in srgb,var(--pick-gold-text) 52%,transparent)}
@@ -1107,7 +1115,7 @@ $('stackTitle').innerHTML=ready()?`<span>${b.name}</span><em>×</em>${p.name}`:'
 $('stackSub').textContent=ready()?`${r.name} · ${m.name} · ${selText('truth')} · ${selText('chaos')} doors locked · ${selText('crowd').toLowerCase()} people`:`Pick the four steps below, left to right. Still to choose: ${PICKS.filter(([k])=>!st[k]).map(x=>x[2].toLowerCase()).join(', ')}.`;
 $('watchBtn').disabled=!ready();
 $('thr').closest('label').hidden=st.brain!=='switch';$('explore').closest('label').hidden=st.brain!=='bake';$('deliv').closest('label').hidden=st.mission!=='deliver';
-const first=!next||next[0]==='mission';$('startTxt').textContent=first?'Pick Task':`Next: pick a ${next[2].toLowerCase()}`;$('startLbl').textContent=first?'Manual':'Manual · keep going';$('startSub').hidden=!first;$('sampleBtn').hidden=!first;const smp=st.mission==='deliver'&&st.robot==='rover'&&st.brain==='switch'&&st.planner==='theta';$('sampleBtn').classList.toggle('on',smp);$('startSig').classList.toggle('on',!smp&&PICKS.some(([k])=>st[k]));$('sampleBtn').setAttribute('aria-pressed',String(smp));$('sampleLbl').textContent=smp?'Playing sample':'Or auto demo';
+const first=!next||next[0]==='mission';$('startTxt').textContent=first?'Pick Task':`Next: pick a ${next[2].toLowerCase()}`;$('startLbl').textContent=first?'Manual':'Manual · keep going';$('startSub').hidden=!first;$('sampleBtn').hidden=!first;const smp=st.mission==='deliver'&&st.robot==='rover'&&st.brain==='switch'&&st.planner==='theta';$('sampleBtn').classList.toggle('on',smp);$('startSig').classList.toggle('on',!smp&&PICKS.some(([k])=>st[k]));$('sampleBtn').setAttribute('aria-pressed',String(smp));$('sampleLbl').textContent=smp?'Playing sample':'Auto demo';
 $('empChip').textContent=next?(next[0]==='mission'?'Start here: pick a mission':`Next: pick a ${next[2].toLowerCase()}`):'Stack ready';
 $('empList').innerHTML=PICKS.map(([k,i,t])=>{const v=st[k]&&(k==='mission'?m.name:k==='robot'?r.name:k==='brain'?b.name:p.name);return`<li class="${v?'done':next&&next[0]===k?'now':''}"><span>${i+1} · ${t}</span>${v?`<b>${v}</b>`:`<button class="link" data-open="${i}">Choose →</button>`}</li>`}).join('');
 if(typeof updLib==='function')updLib()}
