@@ -405,6 +405,8 @@ details.lib[open] summary i{background:var(--acc)}
 
 /* Gold links the four manual stack choices to Pick Task. */
 #picks{--pick-gold:#e9b23a;--pick-gold-text:#ffd76a}
+#picks .lay > .link{color:var(--pick-gold-text);text-decoration-color:color-mix(in srgb,var(--pick-gold-text) 52%,transparent)}
+#picks .lay > .link:is(:hover,:focus-visible){color:#ffe8a3;text-decoration-color:currentColor}
 #picks>.acc{border-color:color-mix(in srgb,var(--pick-gold) 38%,var(--line))}
 #picks>.acc>summary small{color:var(--pick-gold-text)}
 #picks>.acc>summary i{background:color-mix(in srgb,var(--pick-gold) 17%,var(--pan2));color:var(--pick-gold-text)}
