@@ -61,7 +61,7 @@ export async function handle(req) {
    return new Response(response.body,{headers:cors});
   }
   const posts=await dbJson('fm_board_posts?select=id,category,author,message,created_at,link,file_name,file_type,fm_board_replies(author,message,created_at)&hidden=is.false&fm_board_replies.hidden=is.false&fm_board_replies.order=created_at.asc&fm_board_replies.limit=100&order=created_at.desc,id.desc&limit=100');
-  return json({posts});
+  return json({posts,capabilities:{editAttachment:true}});
  }
  if(req.method!=='POST')return json({error:'Method not allowed.'},405);
  let body;try{body=await readForm(req)}catch(e){return json({error:e.message},400)}
@@ -92,7 +92,28 @@ export async function handle(req) {
    changes={author,message,category,link};
   }
   const digest=await ownerDigest(ownerToken);
-  const updated=await dbJson('fm_board_posts?select=id&id=eq.'+id+'&owner_digest=eq.'+digest+'&hidden=is.false',{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify(changes)});
+  const target='fm_board_posts?select=id&id=eq.'+id+'&owner_digest=eq.'+digest+'&hidden=is.false';
+  const upload=action==='edit'?body.get('file'):null;
+  if(upload instanceof File&&(upload.name||upload.size)){
+   const [post]=await dbJson(target.replace('select=id','select=id,file_type')+'&limit=1');
+   if(!post)return json({error:'This post is not yours or was already removed.'},403);
+   if(post.file_type)return json({error:'This post already has an attachment. Existing files are preserved.'},409);
+   const type=upload.type,name=upload.name.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,120)||'Attachment';
+   if(!upload.size||upload.size>cap||!['image/jpeg','application/pdf'].includes(type))return json({error:'Choose a JPEG or PDF up to 10 MB.'},400);
+   const bytes=new Uint8Array(await upload.arrayBuffer()),magic=type==='image/jpeg'?[0xff,0xd8,0xff]:[37,80,68,70,45];
+   if(!magic.every((v,i)=>bytes[i]===v))return json({error:'The file does not look like a JPEG or PDF.'},400);
+   if(!await rate('uploads',12))return json({error:'Upload limit reached. Try again later.'},429);
+   if(!await dbJson('rpc/fm_board_reserve_upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_bytes:bytes.byteLength})}))return json({error:'The board’s attachment storage is full.'},429);
+   const uploaded=await request(object+id,{method:'POST',headers:{'Content-Type':type,'x-upsert':'false'},body:bytes});
+   if(!uploaded.ok)return json({error:'Unable to attach the file. Try again later.'},409);
+   // Do not replace existing files. Only commit metadata after the object exists.
+   let updated;
+   try{updated=await dbJson(target+'&file_type=is.null',{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify({...changes,file_name:name,file_type:type})})}
+   catch(e){throw e} // Keep object on ambiguous DB failure; never delete a possibly committed file.
+   if(updated.length!==1){await request('/storage/v1/object/'+storage,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[id]})});return json({error:'The post changed while editing. Refresh and try again.'},409)}
+   return json({ok:true});
+  }
+  const updated=await dbJson(target,{method:'PATCH',headers:{'Content-Type':'application/json','Prefer':'return=representation'},body:JSON.stringify(changes)});
   if(updated.length!==1)return json({error:'This post is not yours or was already removed.'},403);
   return json({ok:true});
  }

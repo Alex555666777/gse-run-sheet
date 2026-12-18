@@ -108,6 +108,21 @@ html[data-board-view=ngss][data-board-embedded] #posts .note-slot:hover,html[dat
 html[data-board-view=ngss][data-board-embedded] .note-slot-toggle{height:100%;min-height:0;display:grid;place-items:center}
 html[data-board-view=ngss][data-board-embedded] .note-slot[open]>.note-slot-toggle{height:auto;min-height:32px}
 @media(max-width:700px){html[data-board-view=ngss][data-board-embedded] main{width:100%;padding:0 0 16px}html[data-board-view=ngss][data-board-embedded] .boardhead{height:auto;min-height:60px;flex-wrap:wrap}html[data-board-view=ngss][data-board-embedded] #posts>.cards{grid-template-columns:1fr;grid-auto-rows:minmax(170px,auto);gap:12px}html[data-board-view=ngss][data-board-embedded] #posts .pin,html[data-board-view=ngss][data-board-embedded] #posts .note-slot{min-height:170px;padding:17px}html[data-board-view=ngss][data-board-embedded] #posts .note-slot.note-slot-multi{display:none}}
+/* NGSS layout-specific controls. */
+.ngss-back,.ngss-open{display:none}
+html[data-board-view=ngss]:not([data-board-embedded]) .ngss-back{display:inline-block;margin-bottom:12px;color:#b4c4ff;text-decoration:none;font:500 14px Inter,system-ui}
+html[data-board-view=ngss]:not([data-board-embedded]) #posts>.cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+html[data-board-view=ngss]:not([data-board-embedded]) #posts .pin,html[data-board-view=ngss]:not([data-board-embedded]) #posts .note-slot{min-height:185px;padding:17px 18px}
+html[data-board-view=ngss]:not([data-board-embedded]) #posts .note-slot-narrow{display:none}
+html[data-board-view=ngss]:not([data-board-embedded]) #posts .note-slot-wide{display:grid}
+html[data-board-view=ngss][data-board-embedded] #postMenu{display:none}
+html[data-board-view=ngss][data-board-embedded] .ngss-open{display:inline-flex;align-items:center;white-space:nowrap;padding:9px 13px;border-radius:8px;background:#ffd47d;color:#241900;text-decoration:none;font-weight:650;font-size:14px}
+html[data-board-view=ngss] #posts .note-slot:not([open]){position:relative}
+html[data-board-view=ngss] #posts .note-slot:not([open])>.note-slot-toggle{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;min-height:0;padding:0;border-radius:inherit;text-align:center}
+input[type=file]::file-selector-button{border:1px solid #657bbf;border-radius:6px;padding:8px 10px;background:#24314e;color:#e9edf4;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;margin-right:8px}
+input[type=file]{min-height:44px}
+@media(max-width:850px){html[data-board-view=ngss]:not([data-board-embedded]) #posts>.cards{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-board-view=ngss]:not([data-board-embedded]) #posts .note-slot-narrow{display:grid}html[data-board-view=ngss]:not([data-board-embedded]) #posts .note-slot-wide{display:none}}
+@media(max-width:510px){html[data-board-view=ngss]:not([data-board-embedded]) #posts>.cards{grid-template-columns:1fr}html[data-board-view=ngss]:not([data-board-embedded]) #posts .note-slot.note-slot-multi{display:none}}
 </style><style>.ngss-board-intro{display:none}html[data-board-view=ngss] .ngss-board-intro{display:block}</style>
 </head>
 <body>
@@ -117,18 +132,18 @@ html[data-board-view=ngss][data-board-embedded] .note-slot[open]>.note-slot-togg
       <rect x="3" y="13" width="7" height="8" rx="1.5"/><path d="M6.5 13V8.5h7"/><circle cx="15" cy="8.5" r="2.4"/><path d="M17.4 8.5H21"/>
     </svg></span>
     <div class="fm-view-labels"><div class="kicker">SO-101 workshop</div><nav class="fm-view-nav" aria-label="Follow Me views"><a class="fm-view fm-view-sheet run-link" href="./">Run sheet</a><a class="fm-view fm-view-board" href="./bulletin-board.html" aria-current="page">Bulletin board</a></nav></div>
-  </div></header><div class="preview"><div class="workspace" id="workspace"><section class="board" id="board"><div class="boardhead"><div><h1 class="fm-section-title">Bulletin Board</h1><p class="fm-board-intro">Share an idea, ask a question, or find someone to work with.</p><p class="ngss-board-intro">Share an idea, ask a question, or find collaborators for a robotics project</p></div><div class="board-tools"><button id="refresh" class="plain" type="button">Refresh posts</button><div class="filters" id="filters" aria-label="Filter posts"></div></div><details id="postMenu"><summary id="new" class="primary">+ New post</summary><div class="post-options" aria-label="Choose a post category"><button type="button" data-category="Idea">Idea</button><button type="button" data-category="Question">Question</button><button type="button" data-category="Comment">Comment</button><button type="button" data-category="Let’s collaborate">Let’s collaborate</button></div></details></div><section id="editor" hidden aria-labelledby="dialogTitle"><form id="form">
+  </div></header><div class="preview"><div class="workspace" id="workspace"><section class="board" id="board"><div class="boardhead"><div><a class="ngss-back" href="https://ngss.gserobotics.com/#bulletin-board">← NGSS Robotics</a><h1 class="fm-section-title">Bulletin Board</h1><p class="fm-board-intro">Share an idea, ask a question, or find someone to work with.</p><p class="ngss-board-intro">Share an idea, ask a question, or find collaborators for a robotics project</p></div><div class="board-tools"><button id="refresh" class="plain" type="button">Refresh posts</button><div class="filters" id="filters" aria-label="Filter posts"></div></div><a class="ngss-open" href="https://gserobotics.com/bulletin-board.html?view=ngss&amp;v=ngss-cards-v6" target="_blank" rel="noopener noreferrer">Open board in a new tab ↗</a><details id="postMenu"><summary id="new" class="primary">+ New post</summary><div class="post-options" aria-label="Choose a post category"><button type="button" data-category="Idea">Idea</button><button type="button" data-category="Question">Question</button><button type="button" data-category="Comment">Comment</button><button type="button" data-category="Let’s collaborate">Let’s collaborate</button></div></details></div><section id="editor" hidden aria-labelledby="dialogTitle"><form id="form">
 <h2 id="dialogTitle">New post</h2>
 <label>Message <textarea id="body" rows="4" maxlength="500" required></textarea></label>
 <label>Name <input id="name" maxlength="40" placeholder="Name or nickname" required></label>
 <fieldset id="attachmentFields"><legend>Attachments <span class="note">(optional)</span></legend>
-<div class="attachment-slots"><label>Upload JPEG or PDF <input id="attachmentFile" type="file" accept="image/jpeg,application/pdf,.jpg,.jpeg,.pdf"></label>
+<div class="attachment-slots"><label>Upload attachment (JPEG or PDF) <input id="attachmentFile" type="file" accept="image/jpeg,application/pdf,.jpg,.jpeg,.pdf"></label>
 <label>Google Doc or web page URL <input id="docUrl" type="url" placeholder="https://example.com"></label></div>
 <p id="attachmentError" role="alert"></p><div id="filePreview" aria-live="polite"></div></fieldset>
 <p id="formError" role="alert"></p><footer><button type="button" id="cancel">Cancel</button><button id="submit" class="primary" type="submit">Post</button></footer>
 </form></section><p id="boardNotice" class="note" role="status"></p><div id="posts"></div><p class="status" id="status" aria-live="polite"></p></section></div></div>
 <dialog id="recoverDialog" aria-labelledby="recoverTitle"><form id="recoverForm"><h2 id="recoverTitle">Restore your post</h2><p>Enable Edit, Duplicate and Delete for this post in this browser.</p><p id="recoverError" role="alert"></p><footer><button type="button" id="cancelRecover" autofocus>Cancel</button><button class="primary" type="submit">Enable on this browser</button></footer></form></dialog>
-<dialog id="editDialog" aria-labelledby="editTitle"><form id="editForm"><h2 id="editTitle">Edit your post</h2><label>Category<select id="editCategory"></select></label><label>Message<textarea id="editMessage" maxlength="500" required autofocus></textarea></label><label>Name<input id="editName" maxlength="40" required></label><label>Google Doc or web page URL <input id="editUrl" type="url" maxlength="1500" placeholder="https://example.com"></label><p class="note">Existing files and replies stay on the post.</p><p id="editError" role="alert"></p><footer><button type="button" id="cancelEdit">Cancel</button><button class="primary" type="submit">Save changes</button></footer></form></dialog>
+<dialog id="editDialog" aria-labelledby="editTitle"><form id="editForm"><h2 id="editTitle">Edit your post</h2><label>Category<select id="editCategory"></select></label><label>Message<textarea id="editMessage" maxlength="500" required autofocus></textarea></label><label>Name<input id="editName" maxlength="40" required></label><fieldset><legend>Attachments <span class="note">(optional)</span></legend><div id="editExistingFile"></div><label id="editUploadLabel" hidden>Upload attachment (JPEG or PDF) <input id="editAttachmentFile" type="file" accept="image/jpeg,application/pdf,.jpg,.jpeg,.pdf"></label><p id="editUploadNote" class="note"></p><label>Google Doc or web page URL <input id="editUrl" type="url" maxlength="1500" placeholder="https://example.com"></label></fieldset><p class="note">Existing files and replies stay on the post.</p><p id="editError" role="alert"></p><footer><button type="button" id="cancelEdit">Cancel</button><button class="primary" type="submit">Save changes</button></footer></form></dialog>
 <dialog id="removeDialog" aria-labelledby="removeTitle"><form id="removeForm"><h2 id="removeTitle">Remove your post?</h2><p>The post, its replies and attachments will be removed from the public board.</p><blockquote id="removePreview"></blockquote><p id="removeError" role="alert"></p><footer><button type="button" id="cancelRemove" autofocus>Cancel</button><button class="remove-submit" type="submit">Remove post</button></footer></form></dialog>
 </main>
 
@@ -144,6 +159,7 @@ if(new URLSearchParams(location.search).get('from')==='sheet'&&document.referrer
   runLink.addEventListener('click',e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&history.length>1){e.preventDefault();history.back();}});
  }
 }
+let editAttachmentEnabled=false;
 let data=[],filter='All',target=null,category=null,displayName='',draftId=null,busy=false;
 const expanded=new Set(), updatedPosts=new Set();
 let composeOrigin=null;
@@ -165,7 +181,7 @@ async function requestBoard(init){
 }
 async function loadBoard(){
  q('#refresh').disabled=true;
- try{const result=await requestBoard();data=result.posts.map(postModel);render();q('#boardNotice').textContent='';return true}
+ try{const result=await requestBoard();editAttachmentEnabled=result.capabilities?.editAttachment===true;data=result.posts.map(postModel);render();q('#boardNotice').textContent='';return true}
  catch(e){q('#boardNotice').textContent=e.message;return false}
  finally{q('#refresh').disabled=false}
 }
@@ -186,7 +202,14 @@ const attachedLink=p=>p.attachments.find(f=>f.type==='Google Doc'||f.type==='web
 for(const tag of tags){const option=el('option','',tag);option.value=tag;q('#editCategory').append(option)}
 function openEdit(p){
  editId=p.id;q('#editCategory').value=p.t;q('#editMessage').value=p.b;q('#editName').value=p.by;
- q('#editUrl').value=attachedLink(p);q('#editError').textContent='';editDialog.showModal();
+ q('#editUrl').value=attachedLink(p);q('#editError').textContent='';
+ const existing=p.attachments.find(f=>f.type==='JPEG'||f.type==='PDF');
+ q('#editAttachmentFile').value='';q('#editExistingFile').replaceChildren();
+ if(existing)q('#editExistingFile').append(fileLink(existing));
+ q('#editUploadLabel').hidden=Boolean(existing)||!editAttachmentEnabled;
+ q('#editAttachmentFile').disabled=Boolean(existing)||!editAttachmentEnabled;
+ q('#editUploadNote').textContent=existing?'Current attachment is preserved.':editAttachmentEnabled?'One JPEG or PDF, up to 10 MB.':'File uploads are available when creating a new post; adding a file during editing requires a board service update.';
+ editDialog.showModal();
 }
 q('#cancelEdit').onclick=()=>{if(!editing)editDialog.close()};
 editDialog.addEventListener('cancel',e=>{if(editing)e.preventDefault()});
@@ -197,14 +220,16 @@ editForm.onsubmit=async e=>{
  q('#editError').textContent='';
  if(!message||!author){q('#editError').textContent='Add a message and name.';return}
  if(link&&!webURL(link)){q('#editError').textContent='Enter a full web address starting with https:// or http://.';return}
- const fd=new FormData();
+ let file=null;
+ if(editAttachmentEnabled&&!q('#editAttachmentFile').disabled){try{file=chooseFile('#editAttachmentFile')}catch(e){q('#editError').textContent=e.message;return}}
+ const fd=new FormData();if(file)fd.set('file',file);
  for(const [key,value] of Object.entries({id,owner_token:owner,owner_action:'edit',author,message,category,link}))fd.set(key,value);
  editing=true;const submit=e.submitter||editForm.querySelector('[type=submit]');submit.disabled=true;
  try{
   await requestBoard({method:'POST',body:fd});
   const idx=data.findIndex(p=>p.id===id);
   if(idx!==-1){
-   const files=data[idx].attachments.filter(f=>f.type==='JPEG'||f.type==='PDF'),u=webURL(link);
+   const files=data[idx].attachments.filter(f=>f.type==='JPEG'||f.type==='PDF'),u=webURL(link);if(file)files.push({type:file.type==='image/jpeg'?'JPEG':'PDF',title:file.name,url:fileUrl(id)});
    data[idx]={...data[idx],t:category,b:message,by:author,attachments:[...files,...(u?[{type:u.hostname==='docs.google.com'?'Google Doc':'web page',title:u.hostname,url:u.href}]:[])]};
   }
   if(filter!=='All')filter=category;
@@ -279,12 +304,17 @@ document.addEventListener('click',e=>{for(const menu of document.querySelectorAl
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const menu=e.target.closest('#postMenu[open],.note-slot[open]');if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary').focus()}});
 q('#refresh').onclick=loadBoard;
 for(const option of document.querySelectorAll('#postMenu [data-category]'))option.onclick=()=>compose(null,option.dataset.category,q('#new'));
-q('#cancel').onclick=()=>{q('#editor').hidden=true;(composeOrigin?.isConnected?composeOrigin:q('#new')).focus()};
+const ngssEmbedded=document.documentElement.hasAttribute('data-board-embedded');
+if(ngssEmbedded){
+ window.addEventListener('message',e=>{if(e.origin!=='https://ngss.gserobotics.com'||e.source!==window.parent||e.data?.type!=='ngss-board-compose'||!tags.includes(e.data.category))return;compose(null,e.data.category,null)});
+ window.parent.postMessage({type:'ngss-board-ready'},'https://ngss.gserobotics.com');
+}
+q('#cancel').onclick=()=>{q('#editor').hidden=true;if(ngssEmbedded&&!composeOrigin?.isConnected)window.parent.postMessage({type:'ngss-board-focus'},'https://ngss.gserobotics.com');else (composeOrigin?.isConnected?composeOrigin:q('#new')).focus()};
 let previewUrl=null;
 q('#attachmentFile').onchange=()=>{const box=q('#filePreview');box.replaceChildren();q('#attachmentError').textContent='';if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;try{const file=chooseFile();if(file){previewUrl=URL.createObjectURL(file);box.append(fileLink({type:file.type==='image/jpeg'?'JPEG':'PDF',title:file.name,url:previewUrl}));}}catch(e){q('#attachmentError').textContent=e.message}};
 function fileLink(f){const link=el('a','attachment');link.href=f.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';link.textContent=(f.type==='PDF'?'Download ':'Open ')+f.type+' · '+f.title;if(f.type==='JPEG'){const photo=el('img','photo');photo.src=f.url;photo.alt=f.title;photo.loading='lazy';link.prepend(photo)}return link}
-function chooseFile(){
- const file=q('#attachmentFile').files[0];if(!file)return null;
+function chooseFile(selector='#attachmentFile'){
+ const file=q(selector).files[0];if(!file)return null;
  if(!['image/jpeg','application/pdf'].includes(file.type)||!file.size||file.size>10_000_000)throw Error('Choose a JPEG or PDF up to 10 MB.');
  return file;
 }
