@@ -438,7 +438,14 @@ details.lib[open] summary i{background:var(--acc)}
 .layers{overflow:auto;padding:6px 8px 8px}
 .rail>.brain{flex:none}
 .rail>.layers{flex:1 1 auto;min-height:0}
-@media(min-width:1181px){.stage2>.rail{contain:size;max-height:none}}
+@media(min-width:1181px){
+ /* The fourth stack panel occupies a quarter of the picks grid, excluding gaps.
+    The header's 17px right inset is padding plus border. */
+ .stage2{grid-template-columns:minmax(0,1fr) calc((100% - 409px) / 4 + 17px)}
+ .stage2>.rail{contain:size;max-height:none;min-width:0;margin-inline-end:17px}
+ .stage2>.rail .brain h3{flex-wrap:wrap;row-gap:4px}
+ .stage2>.rail .mode{white-space:nowrap}
+}
 @media(max-width:1180px){.stage2>.rail{max-height:none}.rail>.layers{overflow:visible}}
 .layers h4{font:600 11px Inter,sans-serif;color:var(--mute);margin:6px 6px 4px}
 .lrow{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:9px;padding:7px 6px;border-radius:9px;align-items:start;transition:background .2s}
