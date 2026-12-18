@@ -172,6 +172,7 @@ if(new URLSearchParams(location.search).get('from')==='sheet'&&document.referrer
  }
 }
 let editAttachmentEnabled=false;
+let boardPostsLoaded=false;
 let data=[],filter='All',target=null,category=null,displayName='',draftId=null,busy=false;
 const expanded=new Set(), updatedPosts=new Set();
 let composeOrigin=null;
@@ -193,7 +194,7 @@ async function requestBoard(init){
 }
 async function loadBoard(init){
  q('#refresh').disabled=true;
- try{const result=await requestBoard(init?.signal?init:undefined);editAttachmentEnabled=result.capabilities?.editAttachment===true;data=result.posts.map(postModel);render();q('#boardNotice').textContent='';return true}
+ try{const result=await requestBoard(init?.signal?init:undefined);editAttachmentEnabled=result.capabilities?.editAttachment===true;data=result.posts.map(postModel);boardPostsLoaded=true;render();q('#boardNotice').textContent='';return true}
  catch(e){q('#boardNotice').textContent=e.name==='TimeoutError'?'Posts didn’t load. Select Refresh posts to try again.':e.message;return false}
  finally{q('#refresh').disabled=false}
 }
@@ -315,7 +316,7 @@ function appendNoteSlots(grid,count){
   grid.append(offer);
  }
 }
-function render(){messageResize?.disconnect();q('#filters').replaceChildren();q('#posts').replaceChildren();for(const t of ['All',...tags]){const b=button(t,()=>{filter=t;render()});b.setAttribute('aria-pressed',filter===t);q('#filters').append(b)}const g=el('div','cards');const posts=data.filter(p=>filter==='All'||p.t===filter);g.append(...posts.map(card));appendNoteSlots(g,posts.length);q('#posts').append(g);for(const msg of g.querySelectorAll('.card-message')){msg.checkOverflow();messageResize?.observe(msg)}}
+function render(){messageResize?.disconnect();q('#filters').replaceChildren();q('#posts').replaceChildren();for(const t of ['All',...tags]){const b=button(t,()=>{filter=t;render()});b.setAttribute('aria-pressed',filter===t);q('#filters').append(b)}const g=el('div','cards');const posts=data.filter(p=>filter==='All'||p.t===filter);g.append(...posts.map(card));if(!ngssView||boardPostsLoaded)appendNoteSlots(g,posts.length);q('#posts').append(g);for(const msg of g.querySelectorAll('.card-message')){msg.checkOverflow();messageResize?.observe(msg)}}
 document.addEventListener('click',e=>{for(const menu of document.querySelectorAll('.card-menu[open],#postMenu[open],.note-slot[open]'))if(!menu.contains(e.target))menu.open=false});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const menu=e.target.closest('#postMenu[open],.note-slot[open]');if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary').focus()}});
 q('#refresh').onclick=loadBoard;
@@ -386,7 +387,9 @@ const ngssView=document.documentElement.dataset.boardView==='ngss';
 if(!ngssView){render();loadBoard()}
 else{
  q('#boardNotice').textContent='Loading posts…';
+ render();
+ if(ngssEmbedded)window.parent.postMessage({type:'ngss-board-ready'},'https://ngss.gserobotics.com');
  const init=typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(10000)}:undefined;
- loadBoard(init).finally(()=>{if(ngssEmbedded)window.parent.postMessage({type:'ngss-board-ready'},'https://ngss.gserobotics.com')});
+ loadBoard(init);
 }
 </script></body></html>
