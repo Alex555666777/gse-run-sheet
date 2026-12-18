@@ -404,6 +404,20 @@ details.lib[open] summary i{background:var(--acc)}
 @media(max-width:480px){.sim-controls .simset{grid-template-columns:minmax(0,1fr)}}
 
 /* Gold links the four manual stack choices to Pick Task. */
+
+/* Let activity controls wrap independently of the main stack grid. */
+#stackBar .sbkeys .key .kc{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:860px){
+ #stackBar .sbkeys{flex-wrap:wrap;gap:16px}
+ #stackBar .sbkeys .key{flex:1 1 220px}
+}
+@media(max-width:520px){
+ .top nav.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;width:100%}
+ .top nav.tabs button{min-width:0;white-space:normal;padding:7px 8px;gap:5px}
+ #stackBar .sbkeys .key{flex-basis:100%}
+ .view .planner-search-caption{top:56px}
+ .view .toast{top:92px}
+}
 #picks{--pick-gold:#e9b23a;--pick-gold-text:#ffd76a}
 #picks .lay > .link{color:var(--pick-gold-text);text-decoration-color:color-mix(in srgb,var(--pick-gold-text) 52%,transparent)}
 #picks .lay > .link:is(:hover,:focus-visible){color:#ffe8a3;text-decoration-color:currentColor}
