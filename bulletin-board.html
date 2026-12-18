@@ -296,14 +296,17 @@ function card(p){
 }
 function appendNoteSlots(grid,count){
  const free=cols=>cols-count%cols;
- for(let i=0;i<Math.max(free(3),free(2));i++){
+ const slideSlots=document.documentElement.hasAttribute("data-board-deck-footer")&&count<6?6-count:0;
+ for(let i=0;i<(slideSlots||Math.max(free(3),free(2)));i++){
   const offer=el('details','note-slot'),toggle=el('summary','note-slot-toggle','+ Add a note');
   const actions=el('div','note-slot-options');actions.setAttribute('aria-label','Choose a post category');
   for(const tag of tags){const choice=button(tag,()=>compose(null,tag,toggle));choice.type='button';actions.append(choice)}
   offer.append(toggle,actions);
+  if(!slideSlots){
   if(i>=free(3))offer.classList.add('note-slot-narrow');
   if(i>=free(2))offer.classList.add('note-slot-wide');
   if(i>=free(1))offer.classList.add('note-slot-multi');
+  }
   grid.append(offer);
  }
 }
