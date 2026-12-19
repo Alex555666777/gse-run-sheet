@@ -2176,7 +2176,7 @@ function stageBar(cur, count){
 function toplineStep(s){
   const k = kickerOf(s);
   return '<div class="topline step-top">' + stageBar(k.sec, k.num)
-    + '<span class="kind ' + (s.opt ? 'optional' : 'required') + '"><i></i>' + (s.opt ? 'Optional' : 'Must do') + '</span></div>';
+    + (s.opt ? '<span class="kind optional"><i></i>Optional</span>' : '') + '</div>';
 }
 function topline(crumb, col){
   return '<div class="topline step-top">' + stageBar(crumb, '') + '</div>';
