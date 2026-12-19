@@ -663,17 +663,23 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 @media(max-width:510px){.fm-section-title,.boardhead .fm-section-title{font-size:28px}}
 #rail > .fm-section-title{margin-bottom:18px}</style>
 <link rel="stylesheet" href="./follow-me-header-v2.css">
+<link rel="stylesheet" href="./follow-me-unified-header.css">
 </head>
 <body>
 
-<nav id="rail">
-  <div class="brand fm-brand">
+<header class="fm-unified fm-unified-sheet"><div class="brand fm-brand">
     <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
       <rect x="3" y="13" width="7" height="8" rx="1.5"/><path d="M6.5 13V8.5h7"/><circle cx="15" cy="8.5" r="2.4"/><path d="M17.4 8.5H21"/>
     </svg></span>
-    <div class="fm-view-labels"><div class="kicker">SO-101 workshop</div><nav class="fm-view-nav" aria-label="Follow Me views"><a class="fm-view fm-view-sheet" href="./" aria-current="page">Run sheet</a><a class="fm-view fm-view-board" href="./bulletin-board.html?from=sheet">Bulletin board</a></nav></div>
+    <div class="fm-view-labels"><div class="kicker">SO-101 workshop</div></div>
   </div>
-  <h2 class="fm-section-title">Run Sheet</h2>
+<nav class="fm-view-nav" aria-label="Follow Me views"><a class="fm-view fm-view-sheet" href="./" aria-current="page">Run Sheet</a><a class="fm-view fm-view-board" href="./bulletin-board.html?from=sheet">Bulletin Board</a></nav><details class="fm-project-menu" id="fm-project-menu"><summary><span class="fm-project-prefix">Project</span><span id="fm-project-current">Whiteboard</span><i aria-hidden="true"></i></summary>    <div class="fm-project-controls">
+      <label class="fm-project-label" for="fm-project-open">Open Project</label>
+      <select id="fm-project-open"></select>
+      <button type="button" class="fm-project-btn" id="fm-project-new">New Project</button>
+    </div>
+</details></header>
+<nav id="rail">
   <button class="route-chip" data-go="home" data-scroll="path"><span><small>Current path</small><b id="routeShort"></b></span><i>&#8599;</i></button>
   <div class="sections-label">Workshop sequence</div>
   <div id="railList"></div>
@@ -688,14 +694,7 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 </nav>
 
 <div id="main">
-  <section class="fm-project-bar" aria-label="Follow Me projects">
-    <div class="fm-project-controls">
-      <label class="fm-project-label" for="fm-project-open">Open Project</label>
-      <select id="fm-project-open"></select>
-      <button type="button" class="fm-project-btn" id="fm-project-new">New Project</button>
-    </div>
-    <small id="fm-project-msg" role="status" hidden></small>
-  </section>
+  <div class="fm-project-notice"><small id="fm-project-msg" role="status" hidden></small></div>
   <dialog id="fm-project-dialog" aria-labelledby="fm-project-title">
     <form id="fm-project-form">
       <h2 id="fm-project-title">New Project</h2>
@@ -1083,6 +1082,9 @@ function fmProjectControls(){
   function list(){
     select.replaceChildren(...fmReadProjects().map(p=>new Option(p.name,p.id)));
     select.value = FM_ACTIVE_PROJECT.id;
+    const label = document.getElementById('fm-project-current');
+    label.textContent = select.selectedOptions[0]?.textContent || 'Whiteboard';
+    label.title = label.textContent;
   }
   list();
   if(FM_REQUESTED_PROJECT && FM_IS_LEGACY){
@@ -1094,9 +1096,14 @@ function fmProjectControls(){
   }
   select.addEventListener('change',()=>{ if(select.value !== FM_ACTIVE_PROJECT.id) fmOpenProject(select.value); });
   window.addEventListener('storage',e=>{ if(e.key?.startsWith(FM_PROJECT_ROOT) && e.key.endsWith('.meta')) list(); });
+  const menu = document.getElementById('fm-project-menu');
+  const summary = menu.querySelector('summary');
+  document.addEventListener('click', e=>{ if(!menu.contains(e.target)) menu.open=false; });
+  menu.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){e.preventDefault();menu.open=false;summary.focus();}});
   document.getElementById('fm-project-new').addEventListener('click',()=>{
-    input.value=''; error.hidden=true; dialog.showModal(); input.focus();
+    menu.open=false; input.value=''; error.hidden=true; dialog.showModal(); input.focus();
   });
+  dialog.addEventListener('close',()=>summary.focus());
   document.getElementById('fm-project-cancel').addEventListener('click',()=>dialog.close());
   document.getElementById('fm-project-form').addEventListener('submit',e=>{
     e.preventDefault();
