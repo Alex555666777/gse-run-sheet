@@ -1664,30 +1664,39 @@ const TASK_PRESETS = Object.freeze({
   transfer: {label: 'Move an object', value: 'Move the object from its starting position to the designated drop-off spot.'},
   whiteboard: {label: 'Wipe the whiteboard', value: 'Wipe the whiteboard with a dry-erase eraser in a figure-eight pattern.'}
 });
+let fmEditingCustomTask = false;
 function activeTaskPreset(){
-  return Object.keys(TASK_PRESETS).find(id => TASK_PRESETS[id].value === V.TASK) || '';
+  if(fmEditingCustomTask) return 'custom';
+  return Object.keys(TASK_PRESETS).find(id => TASK_PRESETS[id].value === V.TASK)
+    || (V.TASK ? 'custom' : '');
 }
 function taskPresetHtml(){
   const current = activeTaskPreset();
   return '<div class="fm-task-choice">'
-    + '<select id="fm-task-preset" aria-labelledby="fm-home-task-title" data-task-select><option value="" disabled'
-    + (current ? '' : ' selected') + '>' + (V.TASK ? 'Custom task' : 'Select a task…') + '</option>'
+    + '<select id="fm-task-preset" aria-labelledby="fm-home-task-title" data-task-select>'
+    + '<option value="" disabled' + (current ? '' : ' selected') + '>Select a task…</option>'
     + Object.entries(TASK_PRESETS).map(([id,task]) => '<option value="' + id + '"'
       + (id === current ? ' selected' : '') + '>' + esc(task.label) + '</option>').join('')
+    + '<option value="custom"' + (current === 'custom' ? ' selected' : '') + '>Custom task</option>'
     + '</select></div>';
 }
 function paintTaskPresets(){
   const current = activeTaskPreset();
-  document.querySelectorAll('[data-task-select]').forEach(el => {
-    el.options[0].textContent = V.TASK ? 'Custom task' : 'Select a task…';
-    el.value = current;
-  });
+  document.querySelectorAll('[data-task-select]').forEach(el => { el.value = current; });
 }
 document.addEventListener('change',e=>{
   if(e.target.matches('[data-task-select]')) chooseTaskPreset(e.target.value);
 });
 function chooseTaskPreset(id){
+  if(id === 'custom'){
+    fmEditingCustomTask = true;
+    paintTaskPresets();
+    const input = document.getElementById('fm-home-task-sentence');
+    if(input){ input.focus(); input.select(); }
+    return true;
+  }
   if(!Object.hasOwn(TASK_PRESETS,id)) return false;
+  fmEditingCustomTask = false;
   V.TASK = TASK_PRESETS[id].value;
   document.querySelectorAll('[data-field="TASK"]').forEach(el => { el.value = V.TASK; });
   paintTaskPresets();
@@ -1714,7 +1723,7 @@ function fieldTable(rows, note){
 }
 function renderHomeTask(){
   document.getElementById('fm-home-task-fields').innerHTML = taskPresetHtml()
-    + '<input type="text" id="fm-home-task-sentence" aria-label="Task sentence (editable)" data-field="TASK" spellcheck="false" value="'
+    + '<input type="text" id="fm-home-task-sentence" aria-label="Task sentence (editable)" placeholder="Describe your task" data-field="TASK" spellcheck="false" value="'
     + esc(V.TASK || '').replace(/"/g, '&quot;') + '">'
     + '<div data-use="TASK" aria-live="polite">' + esc(invalid('TASK') ? 'Check: ' + RULES.TASK[1] : '') + '</div>';
 }
