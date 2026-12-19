@@ -677,14 +677,15 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 .fm-explain-visual .intro{max-width:620px;margin-bottom:10px}
 .fm-explain-copy h3{margin-top:0}
 .fm-explain-copy p:last-child{margin-bottom:0}
-.fm-learn-diagram.fm-bench-diagram{width:min(61.3%,380px);margin:0}
+.fm-workshop-at-bench .fm-explain-grid{grid-template-columns:min(40%,380px) minmax(0,1fr)}
+.fm-learn-diagram.fm-bench-diagram{width:100%;max-width:380px;margin:7px 0 0}
+#bench-details{scroll-margin-top:80px}
+#bench-details .intro{margin-bottom:12px}
 @container (max-width: 650px){
-  .fm-explain-grid{grid-template-columns:minmax(0,1fr)}
-  .fm-learn-diagram.fm-bench-diagram{width:min(100%,380px)}
+  .fm-explain-grid,.fm-workshop-at-bench .fm-explain-grid{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:680px){
-  .fm-explain-grid{grid-template-columns:minmax(0,1fr)}
-  .fm-learn-diagram.fm-bench-diagram{width:min(100%,380px)}
+  .fm-explain-grid,.fm-workshop-at-bench .fm-explain-grid{grid-template-columns:minmax(0,1fr)}
 }
 .fm-workshop-steps{padding-left:1.4em;margin:8px 0 0;color:var(--body);font-size:13.5px;line-height:1.65;max-width:760px}
 .fm-workshop-steps li+li{margin-top:6px}
@@ -864,6 +865,12 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
         </div>
       </div>
 
+      <section class="fm-learn fm-bench-details" id="bench-details" aria-labelledby="bench-details-title">
+        <h2 id="bench-details-title">Bench details</h2>
+        <p class="intro">Set the workshop date and, if your setup uses a Mac mini, its connection details.</p>
+        <div id="zero"></div>
+      </section>
+
       <div data-navfor="home"></div>
     </section>
 
@@ -945,14 +952,6 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
       <p class="guide-line"><b>The Appendix</b> is where the troubleshooting steps are set out.</p>
 
       <div data-navfor="guide"></div>
-    </section>
-
-    <section class="page" data-page="bench" hidden>
-      <div data-topfor="Before you start"></div>
-      <h1>Bench details</h1>
-      <p class="intro">The details for this workshop.</p>
-      <div id="zero"></div>
-      <div data-navfor="bench"></div>
     </section>
 
     <section class="page" data-page="step" id="stepPage" hidden></section>
@@ -2103,7 +2102,7 @@ function ordered(){
   return all.filter(s => s.once).concat(all.filter(s => !s.once));
 }
 function pageOrder(){
-  return ['home', 'guide', 'bench'].concat(ordered().filter(s => s.key === PAGE || shownStep(s)).map(s => s.key),
+  return ['home', 'guide'].concat(ordered().filter(s => s.key === PAGE || shownStep(s)).map(s => s.key),
     ['archive', 'appendix']);
 }
 function pageTitle(p){
@@ -2181,7 +2180,7 @@ function termHead(s, j, copy){
 function render(){
   syncPlan();
   syncInstall();
-  if(['home', 'guide', 'bench', 'archive', 'appendix'].indexOf(PAGE) < 0 && !stepByKey(PAGE)) PAGE = 'home';
+  if(['home', 'guide', 'archive', 'appendix'].indexOf(PAGE) < 0 && !stepByKey(PAGE)) PAGE = 'home';
   const all = ROUTES[route].steps;
   const once = all.filter(s => s.once), list = all.filter(s => !s.once);
   STEPNUM = {};
@@ -2201,7 +2200,6 @@ function render(){
     + '<div class="group-label">00 \u00b7 Before you start</div>'
     + '<button class="nav-star" data-go="home" aria-current="' + (PAGE === 'home') + '"><span class="star">\u2605</span><span>Workshop home</span></button>'
     + '<button class="nav-star" data-go="guide" aria-current="' + (PAGE === 'guide') + '"><span class="star bench">\u2139</span><span>How this sheet works</span></button>'
-    + '<button class="nav-star" data-go="bench" aria-current="' + (PAGE === 'bench') + '"><span class="star bench">\u2261</span><span>Bench details</span></button>'
     + '</div>';
   let gi = 0;
   const onceBody = once.filter(s => shownStep(s) || s.key === PAGE).map(navItem).join('');
@@ -2280,13 +2278,18 @@ function storeStepHistory(replace){
   else history.pushState(state, '');
 }
 function goTo(p, focus, scrollId, fromHistory = false){
+  const benchShortcut = p === 'bench';
+  if(benchShortcut){
+    p = 'home';
+    scrollId = scrollId || 'bench-details';
+  }
   const locked = timingLockedStep(p);
   const previous = PAGE;
   PAGE = locked ? 'C1' : p;
   if(PAGE !== previous){ fmBenchReplayMode=false; fmBenchReplayPassed=false; }
   save(); render();
   if(fromHistory){
-    if(PAGE !== p){
+    if(PAGE !== p || benchShortcut){
       history.replaceState({...history.state, followMeStep: {...history.state.followMeStep, page: PAGE}}, '');
     }
   }else if(PAGE !== previous){
@@ -3698,11 +3701,14 @@ document.addEventListener('click', e => {
 const savedHistoryStep = history.state?.followMeStep;
 if(FM_IS_LEGACY && !V.BENCH5_PREFILLED){ PAGE = 'A11'; V.BENCH5_PREFILLED = '1'; save(); }
 else if(savedHistoryStep) PAGE = timingLockedStep(savedHistoryStep.page) ? 'C1' : savedHistoryStep.page;
-render();
+if(PAGE === 'bench') goTo('bench', undefined, undefined, true);
+else {
+  render();
+  window.scrollTo({top:0, behavior:'instant'});
+}
 fmProjectControls();
 document.getElementById('startupNotice').hidden = true;
 storeStepHistory(true);
-window.scrollTo({top:0, behavior:'instant'});
 </script>
 </body>
 </html>
