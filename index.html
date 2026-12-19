@@ -2431,13 +2431,14 @@ function render(){
 
 // View state only: never copy project form values or credentials to the board.
 const FM_BOARD_RESUME_KEY = 'followme.board-return.v1.' + FM_ACTIVE_PROJECT.id;
-let fmAppendixReturn = null;
+let fmAppendixReturn = null, fmAppendixGroup = '';
 function fmViewSnapshot(){
   const current = document.querySelector('.page:not([hidden])');
   return {project:FM_ACTIVE_PROJECT.id, route, page:PAGE, y:window.scrollY || 0,
     details:[...(current?.querySelectorAll('details') || [])].map(d=>d.open),
     folds:[...(current?.querySelectorAll('[data-fold]') || [])].filter(f=>!f.classList.contains('shut')).map(f=>f.dataset.fold),
-    trouble:[...(current?.querySelectorAll('.step') || [])].filter(step=>step.querySelector('.stuck:not([hidden])')).map(step=>step.dataset.key)};
+    trouble:[...(current?.querySelectorAll('.step') || [])].filter(step=>step.querySelector('.stuck:not([hidden])')).map(step=>step.dataset.key),
+    appendix: PAGE==='appendix' && fmAppendixReturn ? {group:fmAppendixGroup, from:fmAppendixReturn} : null};
 }
 function fmViewMatches(state, page=PAGE){
   return !!state && state.project===FM_ACTIVE_PROJECT.id && state.route===route && state.page===page;
@@ -2450,7 +2451,21 @@ function fmRestoreView(state){
   current?.querySelectorAll('.step').forEach(step=>{
     const box=step.querySelector('.stuck');if(box&&state.trouble?.includes(step.dataset.key))box.hidden=false;
   });
+  if(PAGE==='appendix'&&state.appendix&&fmViewMatches(state.appendix.from,state.appendix.from?.page)){
+    fmAppendixReturn=state.appendix.from;fmAppendixGroup=state.appendix.group;
+    fmShowAppendixReturn();
+  }
   if(Number.isFinite(state.y)) window.scrollTo({top:Math.max(0,state.y),behavior:'instant'});
+}
+function fmShowAppendixReturn(){
+  if(!Object.hasOwn(DATA.fixes,fmAppendixGroup))return null;
+  const from=fmAppendixReturn?.page;
+  const blk=document.getElementById('fix-'+fmAppendixGroup);
+  if(!blk||!isStepPage(from)||!stepByKey(from))return blk;
+  const body=blk.querySelector('.fold-body');
+  if(body&&!body.querySelector('.backstep'))body.insertAdjacentHTML('afterbegin',
+    '<button class="backstep" data-back="'+from+'">← Back to step '+esc(STEPNUM[from]||'')+' '+esc(pageTitle(from))+'</button>');
+  return blk;
 }
 function fmBoardLinks(){
   const sheet=document.querySelector('.fm-view-sheet'), board=document.querySelector('.fm-view-board');
@@ -3645,7 +3660,11 @@ function rerenderKeep(){
 document.addEventListener('click', e => {
   const t = e.target;
   const bk = t.closest('[data-back]');
-  if(bk){ goTo(bk.dataset.back); fmRestoreView(fmAppendixReturn); fmAppendixReturn=null; return; }
+  if(bk){
+    const view=fmAppendixReturn;
+    goTo(bk.dataset.back);fmRestoreView(view);storeStepHistory(true);
+    fmAppendixReturn=null;fmAppendixGroup='';return;
+  }
   const tr = t.closest('[data-trouble]');
   if(tr){
     const box = tr.closest('.step')?.querySelector('.stuck');
@@ -3724,15 +3743,12 @@ document.addEventListener('click', e => {
     e.preventDefault();
     const from = fg.closest('.step')?.dataset.key || PAGE;
     fmAppendixReturn = {...fmViewSnapshot(),page:from};
+    fmAppendixGroup = fg.dataset.fixgrp;
     goTo('appendix');
-    const blk = document.getElementById('fix-' + fg.dataset.fixgrp);
+    const blk = fmShowAppendixReturn();
     if(!blk) return;
     setFold(blk, true);
-    if(isStepPage(from)){
-      blk.querySelector('.fold-body').insertAdjacentHTML('afterbegin',
-        '<button class="backstep" data-back="' + from + '">\u2190 Back to step ' + esc(STEPNUM[from] || '')
-        + ' ' + esc(pageTitle(from)) + '</button>');
-    }
+    storeStepHistory(true);
     blk.scrollIntoView({block: 'start'});
     return;
   }
