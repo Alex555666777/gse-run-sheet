@@ -625,7 +625,8 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 #fm-project-msg,#fm-project-error{color:var(--warn);}
 
 /* Existing calibration: inline disclosures, with a separate clipboard action. */
-.fm-command-reveal { padding: 10px 16px; }
+.fm-command-reveal { padding: 8px 16px; }
+.fm-command-reveal summary:focus-visible, .fm-cal-manual summary:focus-visible{outline:2px solid var(--required);outline-offset:3px}
 .fm-command-reveal summary, .fm-cal-manual summary {
   width: fit-content; cursor: pointer; font-size: 14px; text-underline-offset: 3px;
 }
@@ -1573,6 +1574,9 @@ function terminalCopy(btn, cmd){
   if (!cmd.trim()) return;
   copyText(btn, '# Follow Me launcher script\n' + cmd.trimEnd() + '\n# End Follow Me launcher script\n', '2. Copy command');
 }
+function commandReveal(body, preAttrs = ''){
+  return '<details class="fm-command-reveal"><summary><span>Show command</span><span>Hide command</span></summary><pre'+preAttrs+'>'+body+'</pre></details>';
+}
 function auxTerminal(kind, id, shell = 'mac'){
   return launcherButtons('<button class="copy" data-' + kind + '="' + id + '">2. Copy command</button>', shell);
 }
@@ -2150,8 +2154,8 @@ function stuckHtml(s, i){
       + '' + auxTerminal('copydoc', s.key, 'mac') + '</li>' : '')
     + (s.stuck || []).map((a, n) => '<li><span>' + lineText(a.t) + '</span>'
       + (a.go && stepByKey(a.go) ? ' <button class="copyline" data-go="' + a.go + '">Go to step ' + esc(STEPNUM[a.go] || '') + '</button>' : '')
-      + (a.c ? '<div class="cmd bare">' + auxTerminal('copyact', i + '.' + n, targetShell(s.term || s.mach || '')) + '<pre>'
-        + mark(a.c) + '</pre></div>' : '') + '</li>').join('')
+      + (a.c ? '<div class="cmd bare">' + auxTerminal('copyact', i + '.' + n, targetShell(s.term || s.mach || ''))
+        + commandReveal(mark(a.c)) + '</div>' : '') + '</li>').join('')
     + (g ? '<li><span>Still stuck: find the message you see in </span>'
       + '<a href="#fix-' + g + '" data-fixgrp="' + g + '">Appendix: ' + esc(DATA.fixes[g].title) + '</a></li>' : '')
     + '<li class="supli"><span>Still nothing after that: write down what you saw, so support can pick it up.</span>'
@@ -2376,14 +2380,14 @@ function render(){
     + foldHead('Station check', 'Run it on the bench computer.')
     + '<div class="fold-body"><p class="docnote">Use the two Copy buttons in order. Then do what WHAT TO DO NEXT says at the bottom.</p>'
     + '<div class="cmd bare">' + auxTerminal('copydoc', 1, 'mac') + ''
-    + '<pre>' + mark(doctorFor(topDoctorKey())) + '</pre></div>'
+    + commandReveal(mark(doctorFor(topDoctorKey()))) + '</div>'
     + '</div></div>'
     + (DATA.trainer && DATA.trainer[route]
       ? '<div' + foldAttr('trainer', 'card-fold doc') + '>'
         + foldHead('Training computer check', route === 'mac_rtx' ? 'Run it in the Ubuntu window on the PC.' : 'Run it in the mini\u2019s Terminal.')
         + '<div class="fold-body"><p class="docnote">Use the two Copy buttons in order. Then do what WHAT TO DO NEXT says at the bottom.</p>'
         + '<div class="cmd bare">' + auxTerminal('copytrain', 1, route === 'mac_rtx' ? 'ubuntu' : 'mac') + ''
-        + '<pre data-trainpre="1">' + mark(trainerFor(topDoctorKey())) + '</pre></div>'
+        + commandReveal(mark(trainerFor(topDoctorKey())), ' data-trainpre="1"') + '</div>'
         + '</div></div>'
       : '');
   document.getElementById('fixes').innerHTML = Object.keys(DATA.fixes).map(k => {
@@ -2395,7 +2399,7 @@ function render(){
           '<div class="fixrow" id="fix-' + k + '-' + n + '"><b>' + codeText(it[0]) + '</b>'
           + '<div><p data-fixtext="' + k + '.' + n + '">' + codeText(it[1]) + '</p>'
           + (it[2] ? '<div class="cmd bare">' + auxTerminal('copyfix', k + '.' + n, 'mac') + ''
-            + '<pre data-fixcmd="' + k + '.' + n + '">' + mark(it[2]) + '</pre></div>' : '')
+            + commandReveal(mark(it[2]), ' data-fixcmd="' + k + '.' + n + '"') + '</div>' : '')
           + ((it[3] || []).length ? '<div class="fixlinks"><span>Still not working:</span>'
             + it[3].map(l => '<a class="pilllink" href="' + esc(l[1]) + '" target="_blank" rel="noopener">'
               + esc(l[0]) + ' \u2197</a>').join('') + '</div>' : '')
@@ -2432,9 +2436,18 @@ function render(){
 // View state only: never copy project form values or credentials to the board.
 const FM_BOARD_RESUME_KEY = 'followme.board-return.v1.' + FM_ACTIVE_PROJECT.id;
 let fmAppendixReturn = null, fmAppendixGroup = '';
+const FM_VIEW_ANCHORS='h1,h2,h3,summary,.cmd,.look';
 function fmViewSnapshot(){
   const current = document.querySelector('.page:not([hidden])');
-  return {project:FM_ACTIVE_PROJECT.id, route, page:PAGE, y:window.scrollY || 0,
+  const y=window.scrollY || 0;
+  let anchor=null;
+  if(y>0) current?.querySelectorAll(FM_VIEW_ANCHORS).forEach((el,index)=>{
+    if(!el.getClientRects().length)return;
+    const top=el.getBoundingClientRect().top;
+    if(top < 55 || top > 400)return;
+    if(!anchor || top < anchor.top)anchor={index,top};
+  });
+  return {project:FM_ACTIVE_PROJECT.id, route, page:PAGE, y, anchor,
     details:[...(current?.querySelectorAll('details') || [])].map(d=>d.open),
     folds:[...(current?.querySelectorAll('[data-fold]') || [])].filter(f=>!f.classList.contains('shut')).map(f=>f.dataset.fold),
     trouble:[...(current?.querySelectorAll('.step') || [])].filter(step=>step.querySelector('.stuck:not([hidden])')).map(step=>step.dataset.key),
@@ -2455,7 +2468,13 @@ function fmRestoreView(state){
     fmAppendixReturn=state.appendix.from;fmAppendixGroup=state.appendix.group;
     fmShowAppendixReturn();
   }
-  if(Number.isFinite(state.y)) window.scrollTo({top:Math.max(0,state.y),behavior:'instant'});
+  if(Number.isFinite(state.y)){
+    let target=state.y;
+    const anchor=state.anchor && current?.querySelectorAll(FM_VIEW_ANCHORS)[state.anchor.index];
+    if(anchor?.getClientRects().length && Number.isFinite(state.anchor.top))
+      target=window.scrollY+anchor.getBoundingClientRect().top-state.anchor.top;
+    window.scrollTo({top:Math.max(0,target),behavior:'instant'});
+  }
 }
 function fmShowAppendixReturn(){
   if(!Object.hasOwn(DATA.fixes,fmAppendixGroup))return null;
@@ -2477,9 +2496,13 @@ function fmBoardLinks(){
   }
   sheet.href=sheetUrl.href;board.href=boardUrl.href;
   sheet.addEventListener('click',e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey)e.preventDefault();});
+  let beforeBoardClick=null;
+  board.addEventListener('pointerdown',()=>{beforeBoardClick={view:fmViewSnapshot(),at:Date.now()};});
   const remember=()=>{
     storeStepHistory(true);
-    try{sessionStorage.setItem(FM_BOARD_RESUME_KEY,JSON.stringify(fmViewSnapshot()));}catch{}
+    const view=beforeBoardClick && Date.now()-beforeBoardClick.at<1500 ? beforeBoardClick.view : fmViewSnapshot();
+    beforeBoardClick=null;
+    try{sessionStorage.setItem(FM_BOARD_RESUME_KEY,JSON.stringify(view));}catch{}
   };
   board.addEventListener('click',remember);
   board.addEventListener('auxclick',remember);
@@ -3189,8 +3212,7 @@ function fmReplayChoices(){
 function fmReplayCard(part, title, look){
   return '<div class="cmd"><div class="cmd-head"><b>' + title + '</b>'
     + auxTerminal('fm-replay-cmd',part) + '</div>'
-    + '<details class="fm-command-reveal"><summary><span>Show command</span><span>Hide command</span></summary>'
-    + '<pre>' + esc(fmReplayCommand(part)) + '</pre></details>' + lookHtml(look, 0) + '</div>';
+    + commandReveal(esc(fmReplayCommand(part))) + lookHtml(look, 0) + '</div>';
 }
 function fmReplayBody(){
   const joints = [
@@ -3436,11 +3458,11 @@ function stepHtml(s, i, starterPart = 0){
   const optBlk = () => !s.option ? '' : '<details class="optblk"><summary><b>' + esc(s.option.title)
     + '</b><span class="optword">optional</span></summary><div class="optbody">'
     + optBody()
-    + (s.option.cmd ? '<div class="cmd bare">' + auxTerminal('copyopt', i, targetShell(s.term || s.mach || '')) + '<pre>'
-      + mark(s.option.cmd) + '</pre>' + lookHtml(s.option.look, 'opt') + '</div>'
+    + (s.option.cmd ? '<div class="cmd bare">' + auxTerminal('copyopt', i, targetShell(s.term || s.mach || '')) + commandReveal(mark(s.option.cmd))
+      + lookHtml(s.option.look, 'opt') + '</div>'
       : lookHtml(s.option.look, 'opt')) + '</div></details>';
   const box = (c, j) => '<div class="cmd">' + termHead(s, j, copyBtn(i, j, c)) + takeNote(j) + needNote(c, s)
-    + (s.key === 'A7' && V.CALIBRATION_MODE === 'reuse' ? '<details class="fm-command-reveal"><summary><span>Show command</span><span>Hide command</span></summary><pre>' + mark(c) + '</pre></details>' : '<pre>' + mark(c) + '</pre>') + lookHtml(s.looks && s.looks[j], j) + '</div>' + (s.optLast ? '' : optBlk());
+    + commandReveal(mark(c)) + lookHtml(s.looks && s.looks[j], j) + '</div>' + (s.optLast ? '' : optBlk());
   const body = !s.cmds.length
     ? (s.choose || s.figAt ? '' : '<p class="nocmd">No Terminal command for this step.</p>') + lookHtml(s.look, 0)
     : multi
@@ -3571,10 +3593,12 @@ function refill(){
     const miniWhat = el.querySelector('[data-mini-connection-what]');
     if(miniWhat && s.key === 'C2') miniWhat.innerHTML = miniConnectionWhat(s);
     el.querySelectorAll(':scope > .step-body > .cmd').forEach((box, j) => {
-      box.querySelector('pre').innerHTML = mark(s.cmds[j]);
+      const pre=box.querySelector('.fm-command-reveal > pre');
+      if(!pre || typeof s.cmds[j]!=='string') return;
+      pre.innerHTML = mark(s.cmds[j]);
       const nn = box.querySelector('.neednote'), note = needNote(s.cmds[j], s);
       if(nn) nn.outerHTML = note;
-      else if(note) box.querySelector('pre').insertAdjacentHTML('beforebegin', note);
+      else if(note) pre.parentElement.insertAdjacentHTML('beforebegin', note);
       const old = box.querySelector('.cmd-head .launcher-pair, .cmd-head .copy');
       if(old) old.outerHTML = copyBtn(i, j, s.cmds[j]);
     });
