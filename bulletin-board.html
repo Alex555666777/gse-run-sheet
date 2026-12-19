@@ -172,6 +172,7 @@ const runLink=document.querySelector('.run-link');
 const boardParams=new URLSearchParams(location.search);
 if(runLink&&boardParams.get('from')==='sheet'&&boardParams.get('view')!=='ngss'){
  const back=new URL('./',location.href);
+ back.searchParams.set('v','resume-compact-20261219a');
  let id=boardParams.get('fmProject')||'';
  if(!id&&document.referrer){
    const prior=new URL(document.referrer);

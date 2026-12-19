@@ -2490,6 +2490,7 @@ function fmBoardLinks(){
   const sheet=document.querySelector('.fm-view-sheet'), board=document.querySelector('.fm-view-board');
   if(!sheet||!board)return;
   const sheetUrl=new URL('./',location.href), boardUrl=new URL('./bulletin-board.html?from=sheet',location.href);
+  sheetUrl.searchParams.set('v','resume-compact-20261219a');boardUrl.searchParams.set('v','resume-compact-20261219a');
   if(FM_ACTIVE_PROJECT.id){
     sheetUrl.searchParams.set(FM_PROJECT_PARAM,FM_ACTIVE_PROJECT.id);
     boardUrl.searchParams.set(FM_PROJECT_PARAM,FM_ACTIVE_PROJECT.id);
