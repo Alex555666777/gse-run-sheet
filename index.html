@@ -2789,11 +2789,11 @@ function taskGuideStep(s){
       && /\b(?:white[\s-]?board|dry[\s-]?erase board)\b/i.test(task));
   if(!boardTask) return s;
   return {...s, title:'Whiteboard setup', nav:'Whiteboard setup',
-    intro:'For this task, the eraser stays at the board. There is no A-to-B transfer.',
-    what:'Put the eraser at a repeatable starting spot beside the wiping area.',
+    intro:'Set up a clear wiping area the follower can reach. Use the top and side views to position the arm and board and identify the left, right, near, and far limits of the wipe before you record.',
+    what:'Leave room around the board so the arm can move without hitting the camera, clamps, or cables. Put the eraser at a repeatable starting spot beside the wiping area. The eraser stays at the board; there is no A-to-B transfer.',
     after:'Keep the figure-eight inside the board and within reach.\nFinish by putting the eraser back where you picked it up, then return the arm to REST.',
     figAt:{0:'whiteboard'},
-    look:'The eraser has a fixed spot, and the full wiping path stays inside the board.',
+    look:'The eraser has a fixed starting spot, and the full figure-eight fits inside the board and within comfortable reach, with clearance around the arm.',
     stuck:[]};
 }
 function whiteboardSweep(turn){
