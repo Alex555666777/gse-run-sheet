@@ -1367,11 +1367,14 @@ function savedSetting(key, fallback){
 let route = !FM_IS_LEGACY || V.BENCH5_PREFILLED ? savedSetting('so101.sheet.route', 'mac_mini') : 'mac_mini';
 if(!ROUTES[route]) route = 'mini';
 let theme = savedSetting('so101.sheet.theme', 'dark');
-const fmRequestedPage = new URLSearchParams(location.search).get('page');
+const fmEntryParams = new URLSearchParams(location.search);
+const fmRequestedPage = fmEntryParams.get('page');
+const fmReturningFromBoard = fmEntryParams.get('fmReturn') === 'board';
 let PAGE = fmRequestedPage === 'equipment' ? 'equipment' : savedSetting('so101.sheet.page', 'home');
-if(fmRequestedPage === 'equipment'){
+if(fmRequestedPage === 'equipment' || fmReturningFromBoard){
   const cleanUrl = new URL(location.href);
-  cleanUrl.searchParams.delete('page');
+  if(fmRequestedPage === 'equipment') cleanUrl.searchParams.delete('page');
+  cleanUrl.searchParams.delete('fmReturn');
   history.replaceState(history.state, '', cleanUrl);
 }
 try{ localStorage.removeItem(fmKey('so101.sheet.filter')); localStorage.removeItem(fmKey('so101.sheet.fold')); }catch(e){}
@@ -2426,10 +2429,51 @@ function render(){
   }
 }
 
+// View state only: never copy project form values or credentials to the board.
+const FM_BOARD_RESUME_KEY = 'followme.board-return.v1.' + FM_ACTIVE_PROJECT.id;
+let fmAppendixReturn = null;
+function fmViewSnapshot(){
+  const current = document.querySelector('.page:not([hidden])');
+  return {project:FM_ACTIVE_PROJECT.id, route, page:PAGE, y:window.scrollY || 0,
+    details:[...(current?.querySelectorAll('details') || [])].map(d=>d.open),
+    folds:[...(current?.querySelectorAll('[data-fold]') || [])].filter(f=>!f.classList.contains('shut')).map(f=>f.dataset.fold),
+    trouble:[...(current?.querySelectorAll('.step') || [])].filter(step=>step.querySelector('.stuck:not([hidden])')).map(step=>step.dataset.key)};
+}
+function fmViewMatches(state, page=PAGE){
+  return !!state && state.project===FM_ACTIVE_PROJECT.id && state.route===route && state.page===page;
+}
+function fmRestoreView(state){
+  if(!fmViewMatches(state)) return;
+  const current = document.querySelector('.page:not([hidden])');
+  current?.querySelectorAll('details').forEach((el,i)=>{if(typeof state.details?.[i]==='boolean')el.open=state.details[i];});
+  current?.querySelectorAll('[data-fold]').forEach(el=>{if(Array.isArray(state.folds))setFold(el,state.folds.includes(el.dataset.fold));});
+  current?.querySelectorAll('.step').forEach(step=>{
+    const box=step.querySelector('.stuck');if(box&&state.trouble?.includes(step.dataset.key))box.hidden=false;
+  });
+  if(Number.isFinite(state.y)) window.scrollTo({top:Math.max(0,state.y),behavior:'instant'});
+}
+function fmBoardLinks(){
+  const sheet=document.querySelector('.fm-view-sheet'), board=document.querySelector('.fm-view-board');
+  if(!sheet||!board)return;
+  const sheetUrl=new URL('./',location.href), boardUrl=new URL('./bulletin-board.html?from=sheet',location.href);
+  if(FM_ACTIVE_PROJECT.id){
+    sheetUrl.searchParams.set(FM_PROJECT_PARAM,FM_ACTIVE_PROJECT.id);
+    boardUrl.searchParams.set(FM_PROJECT_PARAM,FM_ACTIVE_PROJECT.id);
+  }
+  sheet.href=sheetUrl.href;board.href=boardUrl.href;
+  sheet.addEventListener('click',e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey)e.preventDefault();});
+  const remember=()=>{
+    storeStepHistory(true);
+    try{sessionStorage.setItem(FM_BOARD_RESUME_KEY,JSON.stringify(fmViewSnapshot()));}catch{}
+  };
+  board.addEventListener('click',remember);
+  board.addEventListener('auxclick',remember);
+  board.addEventListener('contextmenu',remember);
+}
 function storeStepHistory(replace){
   const current = history.state?.followMeStep;
   const index = replace ? (current?.index ?? 0) : (current?.index ?? 0) + 1;
-  const state = {...history.state, followMeStep: {page: PAGE, index}};
+  const state = {...history.state, followMeStep: {page: PAGE, index, view:fmViewSnapshot()}};
   if(replace) history.replaceState(state, '');
   else history.pushState(state, '');
 }
@@ -2443,6 +2487,7 @@ function goTo(p, focus, scrollId, fromHistory = false){
   const start = starterPair();
   if(!locked && p === start[1]?.key) scrollId = scrollId || 's' + ROUTES[route].steps.indexOf(start[1]);
   const previous = PAGE;
+  if(!fromHistory) storeStepHistory(true);
   PAGE = locked ? 'C1' : p;
   if(PAGE !== previous){ fmBenchReplayMode=false; fmBenchReplayPassed=false; }
   save(); render();
@@ -2462,11 +2507,13 @@ function goTo(p, focus, scrollId, fromHistory = false){
   window.scrollTo({top, behavior:'instant'});
   if(scrollId){const el=document.getElementById(scrollId);if(el){openAt(el);el.scrollIntoView({block:'start'});}}
   if(focus)focusField(focus);
+  if(!fromHistory) storeStepHistory(true);
 }
 window.addEventListener('popstate', e => {
   const step = e.state?.followMeStep;
   if(!step) return;
   goTo(step.page, undefined, undefined, true);
+  fmRestoreView(step.view);
 });
 document.addEventListener('keydown', e => {
   if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -3598,7 +3645,7 @@ function rerenderKeep(){
 document.addEventListener('click', e => {
   const t = e.target;
   const bk = t.closest('[data-back]');
-  if(bk){ goTo(bk.dataset.back); return; }
+  if(bk){ goTo(bk.dataset.back); fmRestoreView(fmAppendixReturn); fmAppendixReturn=null; return; }
   const tr = t.closest('[data-trouble]');
   if(tr){
     const box = tr.closest('.step')?.querySelector('.stuck');
@@ -3675,7 +3722,8 @@ document.addEventListener('click', e => {
   const fg = t.closest('[data-fixgrp]');
   if(fg){
     e.preventDefault();
-    const from = PAGE;
+    const from = fg.closest('.step')?.dataset.key || PAGE;
+    fmAppendixReturn = {...fmViewSnapshot(),page:from};
     goTo('appendix');
     const blk = document.getElementById('fix-' + fg.dataset.fixgrp);
     if(!blk) return;
@@ -3862,14 +3910,26 @@ document.addEventListener('click', e => {
   rerenderKeep();
 });
 const savedHistoryStep = history.state?.followMeStep;
-if(FM_IS_LEGACY && !V.BENCH5_PREFILLED){ PAGE = 'A11'; V.BENCH5_PREFILLED = '1'; save(); }
-else if(savedHistoryStep) PAGE = timingLockedStep(savedHistoryStep.page) ? 'C1' : savedHistoryStep.page;
+let boardView=null;
+if(fmReturningFromBoard){
+  try{boardView=JSON.parse(sessionStorage.getItem(FM_BOARD_RESUME_KEY)||'null');}catch{}
+}
+const resumeBoard = fmViewMatches(boardView,boardView?.page);
+if(FM_IS_LEGACY && !V.BENCH5_PREFILLED && !resumeBoard && fmRequestedPage !== 'equipment'){
+  PAGE = 'A11'; V.BENCH5_PREFILLED = '1'; save();
+}else if(resumeBoard){
+  PAGE = timingLockedStep(boardView.page) ? 'C1' : boardView.page;
+}else if(savedHistoryStep && fmRequestedPage !== 'equipment'){
+  PAGE = timingLockedStep(savedHistoryStep.page) ? 'C1' : savedHistoryStep.page;
+}
 if(PAGE === 'bench') goTo('bench', undefined, undefined, true);
 else {
   render();
   window.scrollTo({top:0, behavior:'instant'});
+  if(resumeBoard || fmRequestedPage !== 'equipment') fmRestoreView(resumeBoard ? boardView : savedHistoryStep?.view);
 }
 fmProjectControls();
+fmBoardLinks();
 document.getElementById('startupNotice').hidden = true;
 storeStepHistory(true);
 </script>

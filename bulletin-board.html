@@ -169,11 +169,19 @@ input[type=file]{min-height:44px}
 const q=(s)=>document.querySelector(s), tags=['Idea','Question','Comment','Let’s collaborate'];
 const endpoint=globalThis.FOLLOW_ME_BOARD_API;
 const runLink=document.querySelector('.run-link');
-if(new URLSearchParams(location.search).get('from')==='sheet'&&document.referrer){
- const prior=new URL(document.referrer);
- if(prior.origin===location.origin&&['/','/index.html'].includes(prior.pathname)){
-  runLink.addEventListener('click',e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&history.length>1){e.preventDefault();history.back();}});
+const boardParams=new URLSearchParams(location.search);
+if(runLink&&boardParams.get('from')==='sheet'&&boardParams.get('view')!=='ngss'){
+ const back=new URL('./',location.href);
+ let id=boardParams.get('fmProject')||'';
+ if(!id&&document.referrer){
+   const prior=new URL(document.referrer);
+   if(prior.origin===location.origin&&['/','/index.html'].includes(prior.pathname))id=prior.searchParams.get('fmProject')||'';
  }
+ if(/^[a-f0-9]{32}$/.test(id))back.searchParams.set('fmProject',id);
+ back.searchParams.set('fmReturn','board');
+ runLink.href=back.href;
+ const activeBoard=document.querySelector('.fm-view-board');
+ if(activeBoard)activeBoard.href=location.href;
 }
 let editAttachmentEnabled=false;
 let boardPostsLoaded=false;
