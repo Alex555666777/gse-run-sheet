@@ -608,7 +608,8 @@ textarea.archnote{min-height:62px;resize:vertical;line-height:1.5;}
 .record-again{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
 .record-again button{padding:7px 12px;font-size:14px;font-weight:650}
 
-.fm-brand{display:flex;align-items:center;gap:9px}.fm-brand .mark{flex:none;align-self:stretch;width:28px;height:auto;border-radius:4px}.fm-brand .mark svg{width:17px;height:17px}.fm-brand .fm-view-labels{min-width:0}.fm-brand .kicker{line-height:1.3;margin-bottom:2px}.fm-hardware-label{color:var(--muted);font:600 11px/1.25 Inter,system-ui,sans-serif}.fm-view-nav{display:flex;align-items:center;flex-wrap:wrap;gap:5px}.fm-view-nav .fm-view{--view-ink:#a8ed87;--view-edge:#385934;--view-active:#1d2d1b;display:inline-flex;align-items:center;justify-content:center;min-height:32px;box-sizing:border-box;padding:5px 9px;border:1px solid var(--view-edge);border-radius:7px;color:var(--view-ink);background:transparent;text-decoration:none;white-space:nowrap;font:750 12px/1.2 Inter,system-ui,sans-serif}.fm-view-nav .fm-view-board{--view-ink:#ffd47d;--view-edge:#685332;--view-active:#302514}.fm-view-nav .fm-view[aria-current="page"]{background:var(--view-active);box-shadow:inset 0 0 0 1px var(--view-edge)}.fm-view-nav a.fm-view:hover{background:var(--view-active);text-decoration:none}.fm-view-nav a.fm-view:focus-visible{outline:2px solid var(--view-ink);outline-offset:2px}[data-theme="light"] .fm-view-nav .fm-view-sheet{--view-ink:#265024;--view-edge:#92ac8b;--view-active:#e2f0dc}[data-theme="light"] .fm-view-nav .fm-view-board{--view-ink:#684608;--view-edge:#cbb27b;--view-active:#fff1d1}
+.fm-brand{display:flex;align-items:center;gap:9px}.fm-brand .mark{flex:none;align-self:stretch;width:28px;height:auto;border-radius:4px}.fm-brand .mark svg{width:17px;height:17px}.fm-brand .fm-view-labels{min-width:0}.fm-brand .kicker{line-height:1.3;margin-bottom:2px}.fm-hardware-label{color:var(--muted);font:600 11px/1.25 Inter,system-ui,sans-serif}
+.fm-paired-start>.step{scroll-margin-top:85px}.fm-paired-start>.step+.step{border-top:1px solid var(--line);margin-top:16px;padding-top:20px}.fm-paired-start>.step>.trouble-link{margin-top:8px}.fm-paired-start>.step-footer{margin-top:18px}.fm-view-nav{display:flex;align-items:center;flex-wrap:wrap;gap:5px}.fm-view-nav .fm-view{--view-ink:#a8ed87;--view-edge:#385934;--view-active:#1d2d1b;display:inline-flex;align-items:center;justify-content:center;min-height:32px;box-sizing:border-box;padding:5px 9px;border:1px solid var(--view-edge);border-radius:7px;color:var(--view-ink);background:transparent;text-decoration:none;white-space:nowrap;font:750 12px/1.2 Inter,system-ui,sans-serif}.fm-view-nav .fm-view-board{--view-ink:#ffd47d;--view-edge:#685332;--view-active:#302514}.fm-view-nav .fm-view[aria-current="page"]{background:var(--view-active);box-shadow:inset 0 0 0 1px var(--view-edge)}.fm-view-nav a.fm-view:hover{background:var(--view-active);text-decoration:none}.fm-view-nav a.fm-view:focus-visible{outline:2px solid var(--view-ink);outline-offset:2px}[data-theme="light"] .fm-view-nav .fm-view-sheet{--view-ink:#265024;--view-edge:#92ac8b;--view-active:#e2f0dc}[data-theme="light"] .fm-view-nav .fm-view-board{--view-ink:#684608;--view-edge:#cbb27b;--view-active:#fff1d1}
 .fm-project-bar{max-width:78rem;margin:0 auto;padding:14px clamp(12px,3vw,28px) 0;}
 .fm-project-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .fm-project-label{color:var(--muted);font-weight:700;}
@@ -2145,8 +2146,13 @@ function ordered(){
   const all = ROUTES[route].steps.filter(s => shownStep(s) || s.key === PAGE);
   return all.filter(s => s.once).concat(all.filter(s => !s.once));
 }
+function starterPair(){ return ordered().slice(0, 2); }
+function starterSlot(p){
+  const [first, second] = starterPair();
+  return first && second && p === second.key ? first.key : p;
+}
 function pageOrder(){
-  return ['home', 'guide'].concat(ordered().filter(s => s.key === PAGE || shownStep(s)).map(s => s.key),
+  return ['home', 'guide'].concat(ordered().filter(s => (s.key === PAGE || shownStep(s)) && starterSlot(s.key) === s.key).map(s => s.key),
     ['archive', 'appendix']);
 }
 function pageTitle(p){
@@ -2295,7 +2301,13 @@ function render(){
   }).join('');
 
   const s = isStepPage(PAGE) ? stepByKey(PAGE) : null;
-  document.getElementById('stepPage').innerHTML = s ? stepHtml(s, all.indexOf(s)) : '';
+  const start = starterPair();
+  const grouped = s && start.length === 2 && start.some(x => x.key === s.key);
+  const stepPage = document.getElementById('stepPage');
+  stepPage.innerHTML = grouped
+    ? '<div class="fm-paired-start">' + start.map((step, n) => stepHtml(step, all.indexOf(step), n + 1)).join('')
+      + footerHtml(start[0].key, false) + '</div>'
+    : s ? stepHtml(s, all.indexOf(s)) : '';
   document.querySelectorAll('[data-navfor]').forEach(el => { el.innerHTML = footerHtml(el.dataset.navfor, false); });
   document.querySelectorAll('[data-topfor]').forEach(el => { el.innerHTML = topline(esc(el.dataset.topfor), 'g1'); });
   document.querySelectorAll('.page').forEach(el => { el.hidden = el.dataset.page !== (s ? 'step' : PAGE); });
@@ -2328,6 +2340,8 @@ function goTo(p, focus, scrollId, fromHistory = false){
     scrollId = scrollId || 'bench-details';
   }
   const locked = timingLockedStep(p);
+  const start = starterPair();
+  if(!locked && p === start[1]?.key) scrollId = scrollId || 's' + ROUTES[route].steps.indexOf(start[1]);
   const previous = PAGE;
   PAGE = locked ? 'C1' : p;
   if(PAGE !== previous){ fmBenchReplayMode=false; fmBenchReplayPassed=false; }
@@ -2392,14 +2406,14 @@ function paintWhere(){
   const s = isStepPage(PAGE) ? stepByKey(PAGE) : null;
   if(!s){ w.hidden = true; return; }
   const k = kickerOf(s);
-  const order = pageOrder().filter(isStepPage), pos = order.indexOf(PAGE) + 1;
+  const order = ordered().map(step => step.key), pos = order.indexOf(PAGE) + 1;
   w.style.setProperty('--sc', 'var(--' + k.col + ')');
   w.innerHTML = '<div class="where-in"><span class="w-sec">' + esc(k.sec) + '</span>'
     + '<span class="w-step">' + esc(k.num) + ': ' + esc(fill(s.title)) + '</span>'
     + '<span class="w-mach">' + esc(s.mach || 'at the bench') + '</span></div>'
     + '<span class="w-bar" style="width:' + (100 * pos / Math.max(1, order.length)).toFixed(1) + '%"></span>';
   w.hidden = true;
-  const head = document.querySelector('#stepPage h1');
+  const head = document.querySelector('#stepPage .step[data-key="' + s.key + '"] h1');
   if(head) headSpy.observe(head);
 }
 
@@ -3135,7 +3149,7 @@ function configuredPolicyStep(s){
     looks: ['Watch the arm and eraser. This run stops after the first observed release and return. A short grasp or return without wiping motion does not count as a completed wipe. There is no scripted return. Continue to Review the policy run and choose what the arm actually did.']};
 }
 
-function stepHtml(s, i){
+function stepHtml(s, i, starterPart = 0){
   s = configuredPolicyStep(taskGuideStep(s));
   const benchReplay = s.key === 'A26' && fmReplayAllowed();
   if(benchReplay && fmBenchReplayMode){
@@ -3282,7 +3296,7 @@ function stepHtml(s, i){
   const stuck = stuckHtml(s, i);
   return '<section class="step' + (s.opt ? ' opt' : '') + '" id="s' + i + '" data-key="' + s.key
     + '" style="--sc:var(--' + k.col + ')">'
-    + toplineStep(s)
+    + (starterPart === 2 ? '' : toplineStep(s))
     + '<h1>' + (STEPNUM[s.key] ? '<span class="h1num">' + esc(STEPNUM[s.key]) + '</span>' : '') + esc(fill(s.title)) + '</h1>'
     + (s.intro ? '<p class="intro">' + esc(fill(s.intro)) + '</p>' : '')
     + (s.warn ? '<p class="note warn">' + esc(s.warn) + '</p>' : (s.opt ? '<p class="note opt">' + esc(s.opt) + '</p>' : ''))
@@ -3305,7 +3319,9 @@ function stepHtml(s, i){
     + (s.quickNext || '')
     + (choosingOutcome ? '' : archAtStep(s.key))
     + stuck
-    + '</div>' + footerHtml(s.key, !!stuck) + '</section>';
+    + '</div>' + (starterPart
+      ? (stuck ? '<button class="trouble-link" data-trouble="1">Didn’t work? → Troubleshoot this step</button>' : '')
+      : footerHtml(s.key, !!stuck)) + '</section>';
 }
 
 document.addEventListener('input', e => {
@@ -3485,7 +3501,7 @@ document.addEventListener('click', e => {
   if(bk){ goTo(bk.dataset.back); return; }
   const tr = t.closest('[data-trouble]');
   if(tr){
-    const box = document.querySelector('#stepPage .stuck');
+    const box = tr.closest('.step')?.querySelector('.stuck');
     if(box){ box.hidden = !box.hidden; if(!box.hidden) box.scrollIntoView({block: 'nearest'}); }
     return;
   }
